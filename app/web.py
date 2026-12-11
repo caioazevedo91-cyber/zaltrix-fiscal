@@ -1,0 +1,385 @@
+"""Telas principais: painel, empresas, envio de notas, produtos e relatórios."""
+from __future__ import annotations
+
+import json
+import secrets
+from datetime import datetime
+
+from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request,
+                   url_for)
+from werkzeug.security import generate_password_hash
+
+from .auth import EMAIL_RE, dono_obrigatorio, login_obrigatorio, validar_senha
+from .db import get_db, referencia, registrar
+from .fiscal.auditor import REGRAS
+from .fiscal.simulador import Premissas, simular
+from .relatorios import excel_achados, excel_produtos, pdf_empresa
+from .servicos import ErroEnvio, processar_envio, reauditar_empresa, so_digitos
+
+bp = Blueprint("web", __name__)
+POR_PAGINA = 50
+
+
+def _empresa(eid: int):
+    e = get_db().execute("SELECT * FROM empresas WHERE id=? AND escritorio_id=?",
+                         (eid, g.escritorio["id"])).fetchone()
+    if e is None:
+        abort(404, "Empresa não encontrada.")
+    return e
+
+
+def _arquivo(nome, dados, tipo):
+    return Response(dados, mimetype=tipo,
+                    headers={"Content-Disposition": f'attachment; filename="{nome}"'})
+
+
+@bp.get("/")
+def inicio():
+    if g.get("usuario"):
+        return redirect(url_for("web.painel"))
+    from .planos import PLANOS, PRECO_CNPJ_EXTRA
+    return render_template("inicio.html", planos=PLANOS, preco_extra=PRECO_CNPJ_EXTRA)
+
+
+@bp.get("/painel")
+@login_obrigatorio
+def painel():
+    db = get_db()
+    esc = g.escritorio["id"]
+    empresas = db.execute("""
+        SELECT e.*, COUNT(n.id) notas, COALESCE(SUM(n.status='critico'),0) criticas,
+               COALESCE(SUM(n.status='atencao'),0) atencao, MAX(n.emissao) ultima,
+               (SELECT COUNT(*) FROM produtos p WHERE p.empresa_id=e.id AND p.status='pendente') pendentes
+        FROM empresas e LEFT JOIN notas n ON n.empresa_id=e.id
+        WHERE e.escritorio_id=? GROUP BY e.id ORDER BY criticas DESC, e.razao_social""", (esc,)).fetchall()
+    tot = {
+        "empresas": len(empresas),
+        "notas": sum(e["notas"] for e in empresas),
+        "criticas": sum(e["criticas"] for e in empresas),
+        "atencao": sum(e["atencao"] for e in empresas),
+        "pendentes": sum(e["pendentes"] for e in empresas),
+    }
+    lotes = db.execute("""SELECT l.*, e.razao_social FROM lotes l LEFT JOIN empresas e ON e.id=l.empresa_id
+                          WHERE l.escritorio_id=? ORDER BY l.id DESC LIMIT 5""", (esc,)).fetchall()
+    return render_template("painel.html", empresas=empresas, tot=tot, lotes=lotes)
+
+
+# ---------------------------------------------------------------- empresas
+@bp.route("/empresas/nova", methods=["GET", "POST"])
+@login_obrigatorio
+def empresa_nova():
+    d = {k: request.form.get(k, "").strip() for k in ("cnpj", "razao_social", "regime", "uf", "segmento")}
+    if request.method == "POST":
+        cnpj = so_digitos(d["cnpj"])
+        db = get_db()
+        qtd = db.execute("SELECT COUNT(*) FROM empresas WHERE escritorio_id=?", (g.escritorio["id"],)).fetchone()[0]
+        erro = None
+        if len(cnpj) not in (11, 14):
+            erro = "Informe um CNPJ com 14 dígitos (ou CPF com 11)."
+        elif not d["razao_social"]:
+            erro = "Informe a razão social."
+        elif d["regime"] not in ("simples", "presumido", "real"):
+            erro = "Escolha o regime tributário."
+        elif qtd >= g.escritorio["limite_cnpjs"]:
+            erro = f"Seu plano permite {g.escritorio['limite_cnpjs']} empresas. Fale com o suporte para ampliar."
+        elif db.execute("SELECT 1 FROM empresas WHERE escritorio_id=? AND cnpj=?", (g.escritorio["id"], cnpj)).fetchone():
+            erro = "Esta empresa já está cadastrada."
+        if erro:
+            flash(erro, "erro")
+            return render_template("empresa_form.html", d=d, nova=True), 400
+        eid = db.execute("INSERT INTO empresas (escritorio_id, cnpj, razao_social, regime, uf, segmento) VALUES (?,?,?,?,?,?)",
+                         (g.escritorio["id"], cnpj, d["razao_social"], d["regime"], d["uf"].upper()[:2],
+                          "farmacia" if d["segmento"] == "farmacia" else "geral")).lastrowid
+        db.commit()
+        flash("Empresa cadastrada. Agora envie as notas dela.", "ok")
+        return redirect(url_for("web.empresa", eid=eid))
+    return render_template("empresa_form.html", d=d, nova=True)
+
+
+@bp.route("/empresas/<int:eid>/editar", methods=["GET", "POST"])
+@login_obrigatorio
+def empresa_editar(eid):
+    e = _empresa(eid)
+    if request.method == "POST":
+        if request.form.get("acao") == "excluir":
+            if g.usuario["papel"] != "dono":
+                abort(403, "Somente o dono da conta pode excluir empresas.")
+            db = get_db()
+            db.execute("DELETE FROM empresas WHERE id=?", (eid,))
+            registrar("excluir_empresa", e["cnpj"], g.escritorio["id"], g.usuario["id"])
+            db.commit()
+            flash("Empresa e todos os dados dela foram excluídos.", "ok")
+            return redirect(url_for("web.painel"))
+        regime = request.form.get("regime")
+        nome = request.form.get("razao_social", "").strip()
+        if regime not in ("simples", "presumido", "real") or not nome:
+            flash("Preencha a razão social e o regime.", "erro")
+        else:
+            db = get_db()
+            db.execute("UPDATE empresas SET razao_social=?, regime=?, uf=?, segmento=? WHERE id=?",
+                       (nome, regime, request.form.get("uf", "").upper()[:2],
+                        "farmacia" if request.form.get("segmento") == "farmacia" else "geral", eid))
+            db.commit()
+            if regime != e["regime"]:
+                reauditar_empresa(db, referencia(), eid)
+            flash("Dados atualizados.", "ok")
+            return redirect(url_for("web.empresa", eid=eid))
+    return render_template("empresa_form.html", d=dict(e), nova=False, empresa=e)
+
+
+@bp.get("/empresas/<int:eid>")
+@login_obrigatorio
+def empresa(eid):
+    e = _empresa(eid)
+    db = get_db()
+    status = request.args.get("status", "")
+    tipo = request.args.get("tipo", "")
+    busca = request.args.get("q", "").strip()
+    pagina = max(int(request.args.get("p", 1) or 1), 1)
+    filtros, params = ["empresa_id=?"], [eid]
+    if status in ("ok", "atencao", "critico"):
+        filtros.append("status=?")
+        params.append(status)
+    if tipo in ("saida", "entrada"):
+        filtros.append("tipo=?")
+        params.append(tipo)
+    if busca:
+        filtros.append("(numero LIKE ? OR chave LIKE ? OR dest_nome LIKE ? OR emit_nome LIKE ?)")
+        params += [f"%{busca}%"] * 4
+    where = " AND ".join(filtros)
+    total = db.execute(f"SELECT COUNT(*) FROM notas WHERE {where}", params).fetchone()[0]
+    notas = db.execute(f"SELECT * FROM notas WHERE {where} ORDER BY emissao DESC, id DESC LIMIT ? OFFSET ?",
+                       params + [POR_PAGINA, (pagina - 1) * POR_PAGINA]).fetchall()
+    resumo = db.execute("""SELECT COUNT(*) n, COALESCE(SUM(status='ok'),0) ok, COALESCE(SUM(status='atencao'),0) at,
+                           COALESCE(SUM(status='critico'),0) cr, SUM(valor_total) valor, SUM(v_cbs) cbs, SUM(v_ibs) ibs
+                           FROM notas WHERE empresa_id=?""", (eid,)).fetchone()
+    top = db.execute("""SELECT a.regra, COUNT(DISTINCT a.nota_id) notas, MAX(a.severidade='critico') crit FROM achados a
+                        JOIN notas n ON n.id=a.nota_id WHERE n.empresa_id=? AND a.severidade!='info'
+                        GROUP BY a.regra ORDER BY notas DESC LIMIT 6""", (eid,)).fetchall()
+    prod = db.execute("""SELECT COUNT(*) t, COALESCE(SUM(status='aprovado'),0) ap FROM produtos WHERE empresa_id=?""",
+                      (eid,)).fetchone()
+    return render_template("empresa.html", e=e, notas=notas, resumo=resumo, top=top, regras=REGRAS, prod=prod,
+                           total=total, pagina=pagina, paginas=max((total + POR_PAGINA - 1) // POR_PAGINA, 1),
+                           status=status, tipo=tipo, busca=busca)
+
+
+# ---------------------------------------------------------------- envio
+@bp.route("/enviar", methods=["GET", "POST"])
+@login_obrigatorio
+def enviar():
+    db = get_db()
+    empresas = db.execute("SELECT id, razao_social, cnpj FROM empresas WHERE escritorio_id=? ORDER BY razao_social",
+                          (g.escritorio["id"],)).fetchall()
+    if request.method == "POST":
+        arquivos = [f for f in request.files.getlist("arquivos") if f and f.filename]
+        if not arquivos:
+            flash("Escolha pelo menos um arquivo .xml ou .zip.", "erro")
+            return render_template("enviar.html", empresas=empresas), 400
+        eid = request.form.get("empresa_id") or None
+        eid = int(eid) if eid and eid.isdigit() else None
+        ref = referencia()
+        ultimo = None
+        try:
+            for f in arquivos:
+                ultimo = processar_envio(db, ref, g.escritorio["id"], g.usuario["id"], f.filename, f.read(),
+                                         empresa_id=eid, usar_ia=current_app.config["USAR_IA"])
+        except ErroEnvio as ex:
+            db.rollback()
+            flash(str(ex), "erro")
+            return render_template("enviar.html", empresas=empresas), 400
+        if len(arquivos) > 1:
+            flash(f"{len(arquivos)} arquivos processados. Abaixo, o resultado do último.", "ok")
+        return redirect(url_for("web.lote", lid=ultimo.lote_id))
+    return render_template("enviar.html", empresas=empresas, selecionada=request.args.get("empresa", ""))
+
+
+@bp.get("/lotes/<int:lid>")
+@login_obrigatorio
+def lote(lid):
+    db = get_db()
+    l = db.execute("""SELECT l.*, e.razao_social FROM lotes l LEFT JOIN empresas e ON e.id=l.empresa_id
+                      WHERE l.id=? AND l.escritorio_id=?""", (lid, g.escritorio["id"])).fetchone()
+    if l is None:
+        abort(404)
+    empresas = db.execute("""SELECT e.id, e.razao_social, e.cnpj, COUNT(n.id) notas,
+                             COALESCE(SUM(n.status='critico'),0) cr, COALESCE(SUM(n.status='atencao'),0) at
+                             FROM notas n JOIN empresas e ON e.id=n.empresa_id WHERE n.lote_id=?
+                             GROUP BY e.id ORDER BY cr DESC""", (lid,)).fetchall()
+    top = db.execute("""SELECT a.regra, COUNT(DISTINCT a.nota_id) notas FROM achados a JOIN notas n ON n.id=a.nota_id
+                        WHERE n.lote_id=? AND a.severidade!='info' GROUP BY a.regra ORDER BY notas DESC""",
+                     (lid,)).fetchall()
+    return render_template("lote.html", l=l, empresas=empresas, top=top, regras=REGRAS,
+                           invalidos=json.loads(l["arquivos_invalidos"] or "[]"))
+
+
+@bp.get("/notas/<int:nid>")
+@login_obrigatorio
+def nota(nid):
+    db = get_db()
+    n = db.execute("SELECT * FROM notas WHERE id=? AND escritorio_id=?", (nid, g.escritorio["id"])).fetchone()
+    if n is None:
+        abort(404)
+    itens = db.execute("SELECT * FROM itens WHERE nota_id=? ORDER BY n_item", (nid,)).fetchall()
+    achados = db.execute("""SELECT * FROM achados WHERE nota_id=? ORDER BY
+                            CASE severidade WHEN 'critico' THEN 0 WHEN 'atencao' THEN 1 ELSE 2 END, n_item""",
+                         (nid,)).fetchall()
+    por_item = {}
+    for a in achados:
+        por_item.setdefault(a["n_item"], []).append(a)
+    e = _empresa(n["empresa_id"])
+    return render_template("nota.html", n=n, itens=itens, achados=achados, por_item=por_item, e=e, regras=REGRAS)
+
+
+# ---------------------------------------------------------------- produtos
+@bp.get("/empresas/<int:eid>/produtos")
+@login_obrigatorio
+def produtos(eid):
+    e = _empresa(eid)
+    db = get_db()
+    status = request.args.get("status", "pendente")
+    busca = request.args.get("q", "").strip()
+    filtros, params = ["empresa_id=?"], [eid]
+    if status in ("pendente", "aprovado"):
+        filtros.append("status=?")
+        params.append(status)
+    if status == "divergente":
+        filtros.append("status='aprovado' AND (cclasstrib_usado IS NOT cclasstrib_aprovado)")
+    if busca:
+        filtros.append("(codigo LIKE ? OR descricao LIKE ? OR ncm LIKE ?)")
+        params += [f"%{busca}%"] * 3
+    lista = db.execute(f"SELECT * FROM produtos WHERE {' AND '.join(filtros)} ORDER BY ocorrencias DESC, descricao LIMIT 500",
+                       params).fetchall()
+    cont = db.execute("""SELECT COALESCE(SUM(status='pendente'),0) pend, COALESCE(SUM(status='aprovado'),0) ap,
+                         COALESCE(SUM(status='aprovado' AND cclasstrib_usado IS NOT cclasstrib_aprovado),0) div,
+                         COALESCE(SUM(status='pendente' AND confianca>=0.75),0) confiaveis
+                         FROM produtos WHERE empresa_id=?""", (eid,)).fetchone()
+    opcoes = db.execute("SELECT * FROM ref_cclasstrib ORDER BY cclasstrib").fetchall()
+    return render_template("produtos.html", e=e, lista=lista, cont=cont, status=status, busca=busca, opcoes=opcoes)
+
+
+@bp.post("/empresas/<int:eid>/produtos/aprovar")
+@login_obrigatorio
+def produtos_aprovar(eid):
+    _empresa(eid)
+    db = get_db()
+    agora = datetime.now().isoformat(timespec="seconds")
+    validos = {r["cclasstrib"]: r["cst"] for r in db.execute("SELECT cclasstrib, cst FROM ref_cclasstrib")}
+    if request.form.get("lote") == "confiaveis":
+        n = db.execute("""UPDATE produtos SET status='aprovado', cst_aprovado=cst_sugerido,
+                          cclasstrib_aprovado=cclasstrib_sugerido, aprovado_por=?, aprovado_em=?
+                          WHERE empresa_id=? AND status='pendente' AND confianca>=0.75""",
+                       (g.usuario["id"], agora, eid)).rowcount
+        flash(f"{n} produtos aprovados com a classificação sugerida.", "ok")
+    else:
+        pid = int(request.form.get("produto_id", 0))
+        cclass = request.form.get("cclasstrib", "")
+        if cclass not in validos:
+            flash("Escolha um cClassTrib da lista.", "erro")
+            return redirect(request.referrer or url_for("web.produtos", eid=eid))
+        if request.form.get("acao") == "reabrir":
+            db.execute("UPDATE produtos SET status='pendente', cst_aprovado=NULL, cclasstrib_aprovado=NULL WHERE id=? AND empresa_id=?",
+                       (pid, eid))
+        else:
+            db.execute("""UPDATE produtos SET status='aprovado', cst_aprovado=?, cclasstrib_aprovado=?, aprovado_por=?,
+                          aprovado_em=? WHERE id=? AND empresa_id=?""",
+                       (validos[cclass], cclass, g.usuario["id"], agora, pid, eid))
+            flash("Produto aprovado.", "ok")
+    registrar("aprovar_produtos", str(eid), g.escritorio["id"], g.usuario["id"])
+    db.commit()
+    reauditar_empresa(db, referencia(), eid)
+    return redirect(request.referrer or url_for("web.produtos", eid=eid))
+
+
+# ---------------------------------------------------------------- arquivos
+@bp.get("/empresas/<int:eid>/relatorio.pdf")
+@login_obrigatorio
+def relatorio_pdf(eid):
+    e = _empresa(eid)
+    return _arquivo(f"diagnostico_{e['cnpj']}.pdf", pdf_empresa(get_db(), g.escritorio, e), "application/pdf")
+
+
+@bp.get("/empresas/<int:eid>/produtos.xlsx")
+@login_obrigatorio
+def produtos_xlsx(eid):
+    e = _empresa(eid)
+    return _arquivo(f"produtos_{e['cnpj']}.xlsx", excel_produtos(get_db(), eid),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.get("/empresas/<int:eid>/erros.xlsx")
+@login_obrigatorio
+def erros_xlsx(eid):
+    e = _empresa(eid)
+    return _arquivo(f"erros_{e['cnpj']}.xlsx", excel_achados(get_db(), eid),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+# ---------------------------------------------------------------- simulador
+def _numero(v: str) -> float:
+    v = (v or "0").strip()
+    if "," in v:  # formato brasileiro 1.234,56
+        v = v.replace(".", "").replace(",", ".")
+    return float(v or 0)
+
+
+@bp.route("/simulador", methods=["GET", "POST"])
+@login_obrigatorio
+def simulador():
+    campos = ["faturamento_mensal", "compras_creditaveis_mensal", "pis_cofins_pct", "icms_iss_pct",
+              "cbs_ref_pct", "ibs_ref_pct", "reducao_media_pct"]
+    p = Premissas(faturamento_mensal=100000, compras_creditaveis_mensal=55000)
+    if request.method == "POST":
+        try:
+            p = Premissas(**{c: _numero(request.form.get(c, "0")) for c in campos})
+        except ValueError:
+            flash("Use apenas números nos campos.", "erro")
+    return render_template("simulador.html", p=p, linhas=simular(p))
+
+
+# ---------------------------------------------------------------- equipe
+@bp.route("/equipe", methods=["GET", "POST"])
+@login_obrigatorio
+def equipe():
+    db = get_db()
+    if request.method == "POST":
+        if g.usuario["papel"] != "dono":
+            abort(403, "Somente o dono da conta gerencia a equipe.")
+        acao = request.form.get("acao")
+        if acao == "token":
+            db.execute("UPDATE escritorios SET api_token=? WHERE id=?",
+                       ("zf_" + secrets.token_urlsafe(32), g.escritorio["id"]))
+            flash("Nova chave de API gerada. A anterior parou de funcionar.", "ok")
+        elif acao == "webhook":
+            url = request.form.get("webhook_url", "").strip()
+            if url and not url.startswith("https://"):
+                flash("O webhook precisa começar com https://", "erro")
+            else:
+                db.execute("UPDATE escritorios SET webhook_url=? WHERE id=?", (url or None, g.escritorio["id"]))
+                flash("Webhook salvo." if url else "Webhook removido.", "ok")
+        elif acao == "remover":
+            uid = int(request.form.get("usuario_id", 0))
+            if uid == g.usuario["id"]:
+                flash("Você não pode remover a si mesmo.", "erro")
+            else:
+                db.execute("DELETE FROM usuarios WHERE id=? AND escritorio_id=?", (uid, g.escritorio["id"]))
+                flash("Usuário removido.", "ok")
+        else:
+            nome = request.form.get("nome", "").strip()
+            email = request.form.get("email", "").strip().lower()
+            senha = request.form.get("senha", "")
+            erro = None if nome and EMAIL_RE.match(email) else "Preencha nome e e-mail válidos."
+            erro = erro or validar_senha(senha)
+            if not erro and db.execute("SELECT 1 FROM usuarios WHERE email=?", (email,)).fetchone():
+                erro = "Este e-mail já está em uso."
+            if erro:
+                flash(erro, "erro")
+            else:
+                db.execute("INSERT INTO usuarios (escritorio_id, nome, email, senha_hash, papel) VALUES (?,?,?,?,?)",
+                           (g.escritorio["id"], nome, email, generate_password_hash(senha),
+                            "dono" if request.form.get("papel") == "dono" else "membro"))
+                flash(f"{nome} foi adicionado. Envie a senha para a pessoa por um canal seguro.", "ok")
+        db.commit()
+        return redirect(url_for("web.equipe"))
+    membros = db.execute("SELECT * FROM usuarios WHERE escritorio_id=? ORDER BY nome", (g.escritorio["id"],)).fetchall()
+    uso = db.execute("SELECT COUNT(*) FROM empresas WHERE escritorio_id=?", (g.escritorio["id"],)).fetchone()[0]
+    return render_template("equipe.html", membros=membros, uso=uso)

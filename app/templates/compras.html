@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Créditos nas compras · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> › <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<h1>Créditos nas compras</h1>
+<p class="suave">IBS e CBS destacados nas notas dos fornecedores e as notas com erro, que podem fazer a empresa perder o crédito.</p>
+{% if not r.tot.notas %}
+<div class="cartao"><p>Nenhuma nota de compra ainda. Em <a href="{{ url_for('web.enviar', empresa=e.id) }}">Enviar notas</a>, escolha esta empresa e envie os XML recebidos dos fornecedores.</p></div>
+{% else %}
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ r.tot.notas|inteiro }}</div><div class="rotulo">notas de compra</div></div>
+  <div class="cartao"><div class="numero">{{ r.tot.valor|brl }}</div><div class="rotulo">valor comprado</div></div>
+  <div class="cartao"><div class="numero verde">{{ (r.tot.cbs + r.tot.ibs)|brl }}</div><div class="rotulo">IBS + CBS destacados (crédito)</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ r.em_risco|brl }}</div><div class="rotulo">crédito em notas com erro</div></div>
+</div>
+<h2>Fornecedores</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Fornecedor</th><th class="num">Notas</th><th class="num">Valor</th><th class="num">Crédito</th><th>Notas com erro</th></tr></thead>
+  <tbody>{% for f in r.fornecedores %}
+    <tr><td><b>{{ f.emit_nome }}</b><br><span class="suave pequeno">{{ f.emit_cnpj|cnpj }}</span></td>
+      <td class="num">{{ f.notas }}</td><td class="num">{{ f.valor|brl }}</td><td class="num">{{ f.credito|brl }}</td>
+      <td>{% if f.criticas %}<span class="selo critico">{{ f.criticas }} com erro</span>{% else %}<span class="selo ok">ok</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+<p class="suave pequeno" style="margin-top:.8rem">Cobre do fornecedor a carta de correção ou a nota complementar das notas com erro. Para ver cada uma, filtre por "Entrada" e "Crítico" na página da empresa.</p>
+{% endif %}
+{% endblock %}

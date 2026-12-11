@@ -1,0 +1,85 @@
+# Zaltrix Fiscal 2.0
+
+Sistema online (SaaS) que audita o IBS e a CBS das notas fiscais (NF-e e NFC-e) para escritórios de contabilidade, farmácias e lojas, com assistente de IA para suporte automático.
+
+## O que o sistema já faz
+
+| Módulo | O que faz |
+| --- | --- |
+| Auditor de XML | Lê milhares de notas de uma vez (.xml ou .zip) e confere 17 regras: grupo IBS/CBS, CST, cClassTrib, alíquotas do ano, valores, base de cálculo, totais, NCM, Imposto Seletivo e medicamentos |
+| Módulo farmácia | Confere a redução de 60% e a alíquota zero de medicamentos (art. 133 e 146 da LC 214/2025) pelo código de barras ou princípio ativo |
+| Radar da lista de alíquota zero | Ao importar uma lista nova, avisa cada farmácia dos produtos que mudaram e devolve-os para revisão |
+| Recuperação do monofásico | Estima o PIS/Cofins pago a mais no Simples sobre medicamentos, perfumaria e higiene, mês a mês |
+| Créditos nas compras | IBS/CBS das notas dos fornecedores e quais fornecedores mandam nota com erro (crédito em risco) |
+| Alertas e resumo mensal | Central de alertas, resumo do mês pronto para WhatsApp e webhook para o CRM |
+| Assistente de IA | Chat em todas as telas que consulta os dados do escritório e a base de conhecimento, explica erros, estima valores e abre chamado quando não resolve (docs/ASSISTENTE.md) |
+| Base de conhecimento | Artigos de ajuda e legislação com fonte e validação, editados pela Administração |
+| Classificador | Sugere o CST e o cClassTrib de cada produto pelo NCM; com a chave de IA ligada, classifica também os produtos sem regra |
+| Aprovação de produtos | O contador aprova a classificação; a partir daí, toda nota que sair diferente é marcada como erro |
+| Painel multiclientes | Todas as empresas do escritório numa tela, com situação, erros mais frequentes e filtros |
+| Relatórios | Diagnóstico em PDF com o nome do escritório, erros em Excel e produtos em Excel para subir no ERP |
+| Simulador | Estimativa do impacto da transição de 2026 a 2033 |
+| Contas e equipe | Cadastro de escritórios, vários usuários, limite de empresas por plano |
+| API | Integração com ERPs e emissores (enviar notas, validar antes de transmitir, consultar resultados) |
+| Administração | Tabelas de regras editáveis em CSV, base de conhecimento, chamados, métricas do assistente e planos dos clientes |
+
+## Testar no seu computador (Windows ou Mac)
+
+1. Instale o Python 3.12 ou mais novo em [python.org](https://www.python.org/downloads/). No Windows, marque a opção "Add Python to PATH".
+2. Descompacte esta pasta, abra o Terminal (Mac) ou o Prompt de Comando (Windows) e entre nela:
+   `cd caminho/da/pasta/zaltrix-fiscal`
+3. Instale as dependências:
+   `pip install -r requirements.txt`
+4. Crie a conta de demonstração com 4 empresas (uma farmácia) e notas fictícias:
+   `python scripts/demo.py`
+5. Ligue o sistema:
+   `python run.py`
+6. Abra o navegador em `http://localhost:5000` e entre com **demo@zaltrix.com.br** e senha **Demo12345**.
+
+Para testar o envio, use os arquivos da pasta `exemplos/`.
+
+## Colocar no ar (produção)
+
+1. O código deve estar num repositório do GitHub com `render.yaml`, `Dockerfile` e a pasta `app` na raiz.
+2. Em render.com, entre com o GitHub e clique em **New > Blueprint**. Escolha o repositório, nome `zaltrix-fiscal`, branch `main`, caminho em branco.
+3. Preencha `SUPERADMIN_EMAILS` com o seu e-mail e `ANTHROPIC_API_KEY` com a chave da IA (console.anthropic.com).
+4. Confirme. O plano usado é o pago mais simples com disco permanente de 5 GB (confira o valor no Render).
+5. Quando aparecer **Live**, abra o endereço do serviço, clique em **Criar conta** com o mesmo e-mail do passo 3: essa conta vira a administradora da plataforma.
+6. Para usar um domínio próprio (ex.: `fiscal.zaltrix.com.br`), vá em **Settings > Custom Domains**.
+
+Para uma demonstração no plano grátis: troque `plan: starter` por `plan: free`, apague o bloco `disk` e crie a variável `CRIAR_DEMO=1` (login demo@zaltrix.com.br / Demo12345; os dados somem quando o serviço dorme).
+
+## Tarefas para o especialista tributário (antes de vender)
+
+As tabelas de regras e os artigos de legislação vêm preenchidos com o que está na LC 214/2025, mas **estão marcados como "validado = N"**. A lista de alíquota zero traz só 3 exemplos: ela precisa ser substituída pela lista oficial vigente. O especialista deve:
+
+1. Entrar em **Administração**, baixar cada tabela em CSV e conferir no Excel.
+2. Conferir os códigos de cClassTrib com a tabela oficial publicada no Portal da NF-e.
+3. Completar as regras por NCM (principalmente Anexos I, VI e VII da LC 214/2025).
+4. Marcar `validado = S` nas linhas conferidas e enviar o CSV de volta.
+5. Atualizar a tabela de alíquotas quando a alíquota de referência da CBS de 2027 for publicada.
+6. Importar a lista oficial de medicamentos com alíquota zero e conferir a lista de NCM monofásicos (exceções).
+7. Revisar os artigos da base de conhecimento e marcar "validado".
+
+Detalhes de cada regra em `docs/REGRAS.md`.
+
+## O que fica para você ajustar
+
+- Preços e limites dos planos: `app/planos.py` (já com Empresa R$ 149, Start R$ 297, Pro R$ 697 e Plus R$ 1.497).
+- Nome e textos da página inicial: `app/templates/inicio.html`.
+- Cores: `app/static/style.css` (primeiras linhas).
+- Cobrança automática (cartão/boleto/Pix): ainda manual. Ver `docs/ESCALAR.md`.
+
+## Para o desenvolvedor
+
+- Python 3.12+, Flask, SQLite (WAL), lxml, ReportLab, openpyxl. Sem framework de front-end.
+- Testes: `python -m pytest` (35 testes: motor fiscal, farmácia, radar, telas, isolamento entre escritórios, API, administração, assistente com IA simulada e migração de banco).
+- Estrutura:
+  - `app/fiscal/` motor fiscal independente da web (leitor de XML, auditor, classificador, simulador, gerador de exemplos)
+  - `app/data/` tabelas de referência iniciais em CSV
+  - `app/web.py`, `app/auth.py`, `app/admin.py`, `app/api.py` telas e API
+  - `app/servicos.py` processamento dos envios; `app/relatorios.py` PDF e Excel
+  - `app/farmacia.py` radar, monofásico e créditos; `app/alertas.py` alertas, resumo e webhook
+  - `app/assistente/` assistente de IA (ferramentas, motor, rotas); `app/conhecimento.py` e `app/data/conhecimento/` base de conhecimento
+- Segurança: senhas com hash, proteção CSRF, bloqueio após tentativas de login, XML lido sem entidades externas, isolamento por escritório em todas as consultas, limite de tamanho de envio.
+- Roteiro de crescimento: `docs/ESCALAR.md`.

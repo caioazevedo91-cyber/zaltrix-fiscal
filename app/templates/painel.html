@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titulo %}Painel{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Painel</h1>
+    <p class="suave">{{ escritorio.nome }} · plano {{ escritorio.plano }} · {{ tot.empresas }} de {{ escritorio.limite_cnpjs }} empresas</p>
+  </div>
+  <div class="acoes">
+    <a class="botao" href="{{ url_for('web.enviar') }}">Enviar notas</a>
+    <a class="botao claro" href="{{ url_for('web.empresa_nova') }}">Nova empresa</a>
+  </div>
+</div>
+
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ tot.notas|inteiro }}</div><div class="rotulo">notas analisadas</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ tot.criticas|inteiro }}</div><div class="rotulo">notas com erro crítico</div></div>
+  <div class="cartao"><div class="numero amarelo">{{ tot.atencao|inteiro }}</div><div class="rotulo">notas com atenção</div></div>
+  <div class="cartao"><div class="numero">{{ tot.pendentes|inteiro }}</div><div class="rotulo">produtos para revisar</div></div>
+</div>
+
+<h2>Empresas</h2>
+{% if not empresas %}
+  <div class="cartao">
+    <p><b>Nenhuma empresa ainda.</b> Envie um .zip com os XML: o sistema cadastra cada empresa pelo CNPJ do emitente.</p>
+    <a class="botao" href="{{ url_for('web.enviar') }}">Enviar as primeiras notas</a>
+  </div>
+{% else %}
+<div class="tabela-wrap">
+<table>
+  <thead><tr><th>Empresa</th><th class="esconde-celular">Regime</th><th class="num">Notas</th><th>Situação</th><th class="num">Críticas</th><th class="num esconde-celular">Produtos a revisar</th></tr></thead>
+  <tbody>
+  {% for e in empresas %}
+    <tr class="clicavel" onclick="location.href='{{ url_for('web.empresa', eid=e.id) }}'">
+      <td><a href="{{ url_for('web.empresa', eid=e.id) }}"><b>{{ e.razao_social }}</b></a><br><span class="suave pequeno">{{ e.cnpj|cnpj }}</span></td>
+      <td class="esconde-celular">{{ e.regime|rotulo }}</td>
+      <td class="num">{{ e.notas|inteiro }}</td>
+      <td style="min-width:120px">
+        {% if e.notas %}
+          {% set ok = e.notas - e.criticas - e.atencao %}
+          <div class="barra" title="{{ ok }} sem erro, {{ e.atencao }} atenção, {{ e.criticas }} críticas">
+            <span class="b-ok" style="width:{{ ok / e.notas * 100 }}%"></span>
+            <span class="b-at" style="width:{{ e.atencao / e.notas * 100 }}%"></span>
+            <span class="b-cr" style="width:{{ e.criticas / e.notas * 100 }}%"></span>
+          </div>
+          <span class="pequeno suave">{{ (ok / e.notas * 100)|round|int }}% sem erro</span>
+        {% else %}<span class="selo neutro">sem notas</span>{% endif %}
+      </td>
+      <td class="num">{% if e.criticas %}<span class="selo critico">{{ e.criticas }}</span>{% else %}0{% endif %}</td>
+      <td class="num esconde-celular">{{ e.pendentes }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if lotes %}
+<h2>Últimos envios</h2>
+<div class="tabela-wrap">
+<table>
+  <thead><tr><th>Data</th><th>Arquivo</th><th class="esconde-celular">Empresa</th><th class="num">Notas</th><th class="num">Críticas</th></tr></thead>
+  <tbody>
+  {% for l in lotes %}
+    <tr class="clicavel" onclick="location.href='{{ url_for('web.lote', lid=l.id) }}'">
+      <td>{{ l.criado_em|data }}</td>
+      <td><a href="{{ url_for('web.lote', lid=l.id) }}">{{ l.arquivo_nome }}</a></td>
+      <td class="esconde-celular">{{ l.razao_social or 'Várias' }}</td>
+      <td class="num">{{ l.total_notas }}</td>
+      <td class="num">{{ l.notas_criticas }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

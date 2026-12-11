@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}{{ 'Nova empresa' if nova else 'Editar empresa' }}{% endblock %}
+{% block conteudo %}
+<h1>{{ 'Nova empresa' if nova else 'Editar empresa' }}</h1>
+<div class="cartao form">
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    {% if nova %}
+    <label for="cnpj">CNPJ</label>
+    <input type="text" id="cnpj" name="cnpj" value="{{ d.cnpj }}" inputmode="numeric" required>
+    {% else %}
+    <p class="suave">CNPJ {{ d.cnpj|cnpj }}</p>
+    {% endif %}
+    <label for="razao_social">Razão social</label>
+    <input type="text" id="razao_social" name="razao_social" value="{{ d.razao_social }}" required>
+    <div class="linha-form">
+      <div>
+        <label for="regime">Regime tributário</label>
+        <select id="regime" name="regime" required>
+          {% for v in ['simples', 'presumido', 'real'] %}<option value="{{ v }}" {{ 'selected' if d.regime == v }}>{{ v|rotulo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="segmento">Segmento</label>
+        <select id="segmento" name="segmento">
+          <option value="geral" {{ 'selected' if d.segmento != 'farmacia' }}>Comércio e serviços em geral</option>
+          <option value="farmacia" {{ 'selected' if d.segmento == 'farmacia' }}>Farmácia ou drogaria</option>
+        </select>
+      </div>
+      <div>
+        <label for="uf">UF</label>
+        <input type="text" id="uf" name="uf" value="{{ d.uf or '' }}" maxlength="2">
+      </div>
+    </div>
+    <p style="margin-top:1.2rem" class="acoes">
+      <button class="botao">Salvar</button>
+      <a class="botao claro" href="{{ url_for('web.empresa', eid=empresa.id) if empresa else url_for('web.painel') }}">Cancelar</a>
+    </p>
+  </form>
+</div>
+{% if not nova and usuario.papel == 'dono' %}
+<div class="cartao form" style="margin-top:1.2rem">
+  <h3>Excluir empresa</h3>
+  <p class="suave">Apaga a empresa, as notas, os erros e os produtos dela. Não dá para desfazer.</p>
+  <form method="post" onsubmit="return confirm('Excluir {{ d.razao_social }} e todos os dados?')">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="acao" value="excluir">
+    <button class="botao perigo">Excluir empresa</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Recuperação do monofásico · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> › <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<h1>Recuperação do PIS/Cofins monofásico</h1>
+<p class="suave">Estimativa do PIS e da Cofins pagos a mais no DAS sobre medicamentos, perfumaria e higiene do regime monofásico. Use para abrir a conversa com o cliente; o valor final sai do PGDAS de cada mês.</p>
+{% if e.regime != 'simples' %}<div class="aviso info">Esta empresa não está cadastrada no Simples Nacional. A recuperação pelo PGDAS se aplica ao Simples; nos outros regimes o tratamento é diferente.</div>{% endif %}
+
+<div class="cartao">
+  <form method="get" class="linha-form">
+    <div><label>Alíquota efetiva do DAS (%)</label><input type="number" step="0.01" name="aliquota" value="{{ r.aliquota_efetiva }}"></div>
+    <div><label>Parcela de PIS + Cofins no DAS (%)</label><input type="number" step="0.01" name="reparticao" value="{{ r.reparticao }}"></div>
+    <div style="align-self:end"><button class="botao">Recalcular</button></div>
+  </form>
+</div>
+
+<div class="grade" style="margin-top:1rem">
+  <div class="cartao"><div class="numero verde">{{ r.total|brl }}</div><div class="rotulo">estimativa de valor a recuperar nos meses enviados</div></div>
+  <div class="cartao"><div class="numero">{{ r.receita_monofasica|brl }}</div><div class="rotulo">vendas de produtos monofásicos</div></div>
+  <div class="cartao"><div class="numero">{{ r.linhas|length }}</div><div class="rotulo">meses com notas enviadas</div></div>
+</div>
+<p class="suave pequeno">O direito alcança os últimos 5 anos. Envie as notas de venda de todo o período para a estimativa ficar completa.</p>
+
+{% if r.linhas %}
+<h2>Mês a mês</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Mês</th><th class="num">Vendas</th><th class="num">Monofásicas</th><th class="num">%</th><th class="num">Estimativa</th></tr></thead>
+  <tbody>{% for l in r.linhas %}
+    <tr><td>{{ l.mes[5:7] }}/{{ l.mes[:4] }}</td><td class="num">{{ l.receita|brl }}</td><td class="num">{{ l.monofasica|brl }}</td>
+      <td class="num">{{ l.pct|num(1) }}%</td><td class="num"><b>{{ l.estimativa|brl }}</b></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if r.grupos %}
+<h2>Grupos de produtos</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Grupo monofásico</th><th class="num">Vendas</th></tr></thead>
+  <tbody>{% for g_, v in r.grupos %}<tr><td>{{ g_ }}</td><td class="num">{{ v|brl }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+<p class="suave pequeno" style="margin-top:1rem">Cálculo: vendas monofásicas × alíquota efetiva × parcela de PIS+Cofins. A lista de NCM monofásicos fica em Administração e precisa ser conferida pelo especialista (exceções por NCM). A recuperação deve ser apurada e assinada pelo contador responsável.</p>
+{% endblock %}

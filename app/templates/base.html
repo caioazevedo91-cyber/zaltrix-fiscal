@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{{ nome_produto }}{% endblock %} · {{ nome_produto }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if usuario %}
+<header class="topo">
+  <div class="faixa">
+    <a class="marca" href="{{ url_for('web.painel') }}">Zaltrix <span>Fiscal</span></a>
+    <nav class="menu">
+      {% set ep = request.endpoint or '' %}
+      <a href="{{ url_for('web.painel') }}" class="{{ 'ativo' if ep in ('web.painel','web.empresa','web.nota','web.produtos') }}">Painel</a>
+      <a href="{{ url_for('web.enviar') }}" class="{{ 'ativo' if ep in ('web.enviar','web.lote') }}">Enviar notas</a>
+      <a href="{{ url_for('sol.alertas') }}" class="{{ 'ativo' if ep == 'sol.alertas' }}">Alertas{% if alertas_nao_lidos %}<span class="contador">{{ alertas_nao_lidos }}</span>{% endif %}</a>
+      <a href="{{ url_for('assistente.pagina') }}" class="{{ 'ativo' if ep.startswith('assistente.') }}">Assistente</a>
+      <a href="{{ url_for('web.simulador') }}" class="{{ 'ativo' if ep == 'web.simulador' }}">Simulador</a>
+      <a href="{{ url_for('web.equipe') }}" class="{{ 'ativo' if ep == 'web.equipe' }}">Equipe e API</a>
+      {% if usuario.superadmin %}<a href="{{ url_for('admin.inicio') }}" class="{{ 'ativo' if ep.startswith('admin.') }}">Administração</a>{% endif %}
+    </nav>
+    <div class="conta">
+      <span class="esconde-celular">{{ escritorio.nome }}</span>
+      <form method="post" action="{{ url_for('auth.sair') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button>Sair</button></form>
+    </div>
+  </div>
+</header>
+{% endif %}
+{% block fora %}
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="aviso {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block conteudo %}{% endblock %}
+</main>
+{% endblock %}
+{% if usuario %}{% block assistente_flutuante %}
+<button id="as-abrir" class="as-botao" type="button">Assistente</button>
+{% with classe='flutuante' %}{% include "_assistente.html" %}{% endwith %}
+{% endblock %}
+<script src="{{ url_for('static', filename='assistente.js') }}"></script>{% endif %}
+<footer>{{ nome_produto }} v{{ versao }} · As regras seguem a LC 214/2025 e as notas técnicas vigentes; confira sempre com o contador responsável.</footer>
+</body>
+</html>

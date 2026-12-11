@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block titulo %}Produtos · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> › <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>Classificação dos produtos</h1>
+    <p class="suave">Aprove a classificação de cada produto. Depois de aprovada, toda nota que sair diferente é marcada como erro.</p>
+  </div>
+  <div class="acoes">
+    <a class="botao claro" href="{{ url_for('web.produtos_xlsx', eid=e.id) }}">Baixar Excel para o ERP</a>
+  </div>
+</div>
+
+<div class="filtros">
+  <a class="botao mini {{ '' if status == 'pendente' else 'claro' }}" href="?status=pendente">Pendentes ({{ cont.pend }})</a>
+  <a class="botao mini {{ '' if status == 'aprovado' else 'claro' }}" href="?status=aprovado">Aprovados ({{ cont.ap }})</a>
+  <a class="botao mini {{ '' if status == 'divergente' else 'claro' }}" href="?status=divergente">Saindo diferente do aprovado ({{ cont.div }})</a>
+  <a class="botao mini {{ '' if status == 'todos' else 'claro' }}" href="?status=todos">Todos</a>
+  <form method="get" style="display:flex;gap:.4rem">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="search" name="q" value="{{ busca }}" placeholder="Código, descrição ou NCM">
+  </form>
+</div>
+
+{% if status == 'pendente' and cont.confiaveis %}
+<div class="aviso info">
+  <form method="post" action="{{ url_for('web.produtos_aprovar', eid=e.id) }}" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin:0"
+        onsubmit="return confirm('Aprovar {{ cont.confiaveis }} produtos com a classificação sugerida?')">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="lote" value="confiaveis">
+    <span>{{ cont.confiaveis }} produtos têm sugestão com confiança de 75% ou mais.</span>
+    <button class="botao mini">Aprovar todos eles</button>
+  </form>
+</div>
+{% endif %}
+
+{% if lista %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Produto</th><th>NCM</th><th>Na nota</th><th>Sugestão</th><th>Classificação</th></tr></thead>
+  <tbody>
+  {% for p in lista %}
+  <tr>
+    <td><b>{{ p.descricao }}</b><br><span class="suave pequeno">Código {{ p.codigo }} · vendido {{ p.ocorrencias }}x</span>
+      {% if p.imposto_seletivo %}<br><span class="selo is">Imposto Seletivo em 2027</span>{% endif %}</td>
+    <td class="mono">{{ p.ncm }}</td>
+    <td class="mono">{{ p.cst_usado or '-' }} / {{ p.cclasstrib_usado or '-' }}</td>
+    <td><span class="mono">{{ p.cst_sugerido }} / {{ p.cclasstrib_sugerido }}</span>
+      <br><span class="selo {{ 'ok' if p.confianca >= 0.85 else 'atencao' if p.confianca >= 0.7 else 'critico' }}">{{ p.confianca|pct }} · {{ p.fonte|rotulo }}</span>
+      <div class="suave pequeno" style="max-width:300px">{{ p.justificativa }}</div></td>
+    <td style="min-width:230px">
+      <form method="post" action="{{ url_for('web.produtos_aprovar', eid=e.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="produto_id" value="{{ p.id }}">
+        {% set atual = p.cclasstrib_aprovado or p.cclasstrib_sugerido %}
+        <select name="cclasstrib" {{ 'disabled' if p.status == 'aprovado' }}>
+          {% for o in opcoes %}<option value="{{ o.cclasstrib }}" {{ 'selected' if o.cclasstrib == atual }}>{{ o.cclasstrib }} (CST {{ o.cst }}) {{ o.descricao[:45] }}</option>{% endfor %}
+        </select>
+        <div style="margin-top:.4rem" class="acoes">
+        {% if p.status == 'aprovado' %}
+          <span class="selo aprovado">Aprovado</span>
+          <input type="hidden" name="cclasstrib" value="{{ p.cclasstrib_aprovado }}">
+          <button class="botao claro mini" name="acao" value="reabrir">Reabrir</button>
+        {% else %}
+          <button class="botao verde mini" name="acao" value="aprovar">Aprovar</button>
+        {% endif %}
+        </div>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Nenhum produto nesta lista. Os produtos aparecem aqui quando você envia notas de saída da empresa.</p></div>
+{% endif %}
+{% endblock %}

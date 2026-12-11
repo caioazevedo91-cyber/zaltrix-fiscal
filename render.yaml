@@ -1,0 +1,21 @@
+# Publicação no Render (render.com): New > Blueprint e escolha este repositório.
+# Configuração de PRODUÇÃO: plano pago com disco permanente (os dados não se perdem).
+services:
+  - type: web
+    name: zaltrix-fiscal
+    runtime: docker
+    plan: starter
+    healthCheckPath: /saude
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SEGURO
+        value: "1"
+      - key: SUPERADMIN_EMAILS
+        sync: false        # seu e-mail: quem cria a conta com ele vira administrador da plataforma
+      - key: ANTHROPIC_API_KEY
+        sync: false        # chave da IA (console.anthropic.com); sem ela o assistente usa o modo básico
+    disk:
+      name: dados
+      mountPath: /data
+      sizeGB: 5

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Administração{% endblock %}
+{% block conteudo %}
+<h1>Administração da plataforma</h1>
+<p class="suave">Tabelas de regras usadas por todos os escritórios. Edite baixando o CSV, alterando no Excel e enviando de volta.</p>
+<div class="acoes" style="margin-bottom:1rem">
+  <a class="botao" href="{{ url_for('admin.conhecimento') }}">Base de conhecimento do assistente</a>
+  <a class="botao claro" href="{{ url_for('admin.chamados') }}">Chamados e métricas do assistente</a>
+</div>
+<div class="grade">
+  {% for k, (t, cols, titulo) in tabelas.items() %}
+  <a class="cartao" href="{{ url_for('admin.ver_tabela', nome=k) }}" style="color:inherit;text-decoration:none">
+    <div class="numero">{{ contagem[k] }}</div><div class="rotulo">{{ titulo }} ›</div></a>
+  {% endfor %}
+</div>
+
+<h2>Escritórios clientes ({{ escritorios|length }})</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Escritório</th><th class="num">Empresas</th><th class="num">Notas</th><th class="num">Usuários</th><th>Desde</th><th>Plano</th></tr></thead>
+  <tbody>{% for s in escritorios %}
+    <tr><td><b>{{ s.nome }}</b><br><span class="suave pequeno">{{ (s.cnpj or '')|cnpj }}</span></td>
+      <td class="num">{{ s.empresas }} / {{ s.limite_cnpjs }}</td><td class="num">{{ s.notas|inteiro }}</td><td class="num">{{ s.usuarios }}</td>
+      <td>{{ s.criado_em|data }}</td>
+      <td><form method="post" action="{{ url_for('admin.escritorio_plano', eid=s.id) }}" style="display:flex;gap:.3rem;margin:0">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <select name="plano">{% for p, info in planos.items() %}<option value="{{ p }}" {{ 'selected' if s.plano == p }}>{{ info.nome }}</option>{% endfor %}</select>
+        <input type="number" name="limite" value="{{ s.limite_cnpjs }}" style="width:80px" title="Limite de CNPJs">
+        <button class="botao claro mini">Salvar</button></form></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endblock %}

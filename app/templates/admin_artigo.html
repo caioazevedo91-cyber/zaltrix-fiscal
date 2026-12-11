@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Artigo{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('admin.conhecimento') }}">Base de conhecimento</a> ›</p>
+<h1>{{ a.titulo or 'Novo artigo' }}</h1>
+<div class="cartao" style="max-width:820px">
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>Título</label><input type="text" name="titulo" value="{{ a.titulo or '' }}" required>
+    <div class="linha-form">
+      <div><label>Categoria</label><select name="categoria">{% for k, v in categorias.items() %}<option value="{{ k }}" {{ 'selected' if a.categoria == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div><label>Fonte (lei, nota técnica)</label><input type="text" name="fonte" value="{{ a.fonte or '' }}"></div>
+      <div><label>Link da fonte</label><input type="text" name="fonte_url" value="{{ a.fonte_url or '' }}"></div>
+    </div>
+    <label>Conteúdo (texto simples; use "- " para listas e **negrito**)</label>
+    <textarea name="conteudo" rows="14" required>{{ a.conteudo or '' }}</textarea>
+    <label style="font-weight:400"><input type="checkbox" name="validado" value="S" {{ 'checked' if a.validado == 'S' }}> Conferido pelo especialista tributário</label>
+    <label style="font-weight:400"><input type="checkbox" name="avisar" value="1"> Avisar todos os escritórios (alerta e webhook)</label>
+    <p class="acoes" style="margin-top:1rem"><button class="botao">Salvar</button>
+    {% if a.id %}<button class="botao perigo" name="acao" value="excluir" onclick="return confirm('Excluir o artigo?')">Excluir</button>{% endif %}</p>
+  </form>
+</div>
+{% endblock %}

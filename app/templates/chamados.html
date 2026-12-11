@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Chamados{% endblock %}
+{% block conteudo %}
+<h1>Chamados com o suporte</h1>
+<p class="suave">Quando o assistente não resolve, ele abre um chamado com o resumo da conversa. As respostas aparecem aqui e em Alertas.</p>
+{% for c in lista %}
+<div class="cartao" style="margin-bottom:.8rem">
+  <b>#{{ c.id }} {{ c.assunto }}</b> <span class="selo {{ 'atencao' if c.status == 'aberto' else 'ok' }}">{{ 'Aguardando' if c.status == 'aberto' else 'Respondido' if c.status == 'respondido' else 'Fechado' }}</span>
+  <div class="suave pequeno">{{ c.criado_em|data }}</div>
+  {% if c.resposta %}<p><b>Resposta do suporte:</b> {{ c.resposta }}</p>{% endif %}
+</div>
+{% else %}
+<div class="cartao"><p>Nenhum chamado. Dúvidas? Use o assistente no canto da tela.</p></div>
+{% endfor %}
+{% endblock %}

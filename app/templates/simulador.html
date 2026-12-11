@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Simulador da transição{% endblock %}
+{% block conteudo %}
+<h1>Simulador da transição 2026–2033</h1>
+<p class="suave">Estimativa simplificada para conversar com o cliente. As alíquotas de referência ainda não foram publicadas; ajuste as premissas quando saírem.</p>
+<div class="cartao">
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <div class="linha-form">
+      <div><label>Faturamento mensal (R$)</label><input type="number" step="0.01" name="faturamento_mensal" value="{{ p.faturamento_mensal }}"></div>
+      <div><label>Compras com crédito por mês (R$)</label><input type="number" step="0.01" name="compras_creditaveis_mensal" value="{{ p.compras_creditaveis_mensal }}"></div>
+      <div><label>PIS/Cofins atual (% do faturamento)</label><input type="number" step="0.01" name="pis_cofins_pct" value="{{ p.pis_cofins_pct }}"></div>
+      <div><label>ICMS/ISS atual (% do faturamento)</label><input type="number" step="0.01" name="icms_iss_pct" value="{{ p.icms_iss_pct }}"></div>
+      <div><label>CBS de referência (%)</label><input type="number" step="0.01" name="cbs_ref_pct" value="{{ p.cbs_ref_pct }}"></div>
+      <div><label>IBS de referência (%)</label><input type="number" step="0.01" name="ibs_ref_pct" value="{{ p.ibs_ref_pct }}"></div>
+      <div><label>Redução média dos produtos (%)</label><input type="number" step="0.01" name="reducao_media_pct" value="{{ p.reducao_media_pct }}"></div>
+    </div>
+    <p style="margin-top:1rem"><button class="botao">Calcular</button></p>
+  </form>
+</div>
+<h2>Imposto sobre consumo por mês</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Ano</th><th class="num">Hoje</th><th class="num">Com a reforma</th><th class="num">Diferença</th><th class="num">Ajuste no preço</th></tr></thead>
+  <tbody>{% for l in linhas %}
+    <tr><td>{{ l.ano }}</td><td class="num">{{ l.imposto_atual|brl }}</td><td class="num">{{ l.imposto_novo|brl }}</td>
+      <td class="num" style="color:{{ 'var(--vermelho)' if l.diferenca > 0 else 'var(--verde)' }}">{{ l.diferenca|brl }}</td>
+      <td class="num">{{ l.ajuste_preco_pct|num }}%</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+<p class="suave pequeno">Premissas: em 2026 os valores de teste são compensados; em 2027 a CBS substitui PIS/Cofins; de 2029 a 2032 o ICMS/ISS cai 10% ao ano enquanto o IBS sobe; em 2033 vale só o modelo novo. O novo imposto é calculado sobre (vendas − compras com crédito).</p>
+{% endblock %}

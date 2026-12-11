@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Base de conhecimento{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('admin.inicio') }}">Administração</a> ›</p>
+<div class="cabecalho">
+  <div><h1>Base de conhecimento do assistente</h1>
+    <p class="suave">O assistente responde a partir destes artigos e dos dados de cada escritório. Atualize aqui quando sair uma norma nova; marque "validado" depois que o especialista conferir.</p></div>
+  <div class="acoes"><a class="botao" href="{{ url_for('admin.artigo') }}">Novo artigo</a></div>
+</div>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Artigo</th><th>Categoria</th><th>Fonte</th><th>Validado</th><th>Atualizado</th></tr></thead>
+  <tbody>{% for a in artigos %}
+    <tr><td><a href="{{ url_for('admin.artigo', aid=a.id) }}">{{ a.titulo }}</a></td><td>{{ categorias.get(a.categoria, a.categoria) }}</td>
+      <td class="pequeno">{{ a.fonte or '-' }}</td>
+      <td>{% if a.validado == 'S' %}<span class="selo ok">Sim</span>{% else %}<span class="selo atencao">Não</span>{% endif %}</td>
+      <td>{{ a.atualizado_em|data }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endblock %}

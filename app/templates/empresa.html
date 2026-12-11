@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block titulo %}{{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>{{ e.razao_social }}</h1>
+    <p class="suave">CNPJ {{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}{% if e.uf %} · {{ e.uf }}{% endif %} · <a href="{{ url_for('web.empresa_editar', eid=e.id) }}">editar</a></p>
+  </div>
+  <div class="acoes">
+    <a class="botao" href="{{ url_for('web.enviar', empresa=e.id) }}">Enviar notas</a>
+    <a class="botao claro" href="{{ url_for('web.relatorio_pdf', eid=e.id) }}">Relatório PDF</a>
+    <a class="botao claro" href="{{ url_for('web.erros_xlsx', eid=e.id) }}">Erros em Excel</a>
+  </div>
+</div>
+<div class="acoes" style="margin:-.4rem 0 1rem">
+  <a class="botao claro mini" href="{{ url_for('web.produtos', eid=e.id) }}">Produtos</a>
+  <a class="botao claro mini" href="{{ url_for('sol.compras', eid=e.id) }}">Créditos nas compras</a>
+  <a class="botao claro mini" href="{{ url_for('sol.monofasico', eid=e.id) }}">Recuperação do monofásico</a>
+  {% if e.segmento == 'farmacia' %}<span class="selo is" style="align-self:center">Farmácia</span>{% endif %}
+</div>
+
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ resumo.n|inteiro }}</div><div class="rotulo">notas</div></div>
+  <div class="cartao"><div class="numero verde">{{ resumo.ok|inteiro }}</div><div class="rotulo">sem erro</div></div>
+  <div class="cartao"><div class="numero amarelo">{{ resumo.at|inteiro }}</div><div class="rotulo">com atenção</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ resumo.cr|inteiro }}</div><div class="rotulo">com erro crítico</div></div>
+  <a class="cartao" href="{{ url_for('web.produtos', eid=e.id) }}" style="text-decoration:none;color:inherit">
+    <div class="numero">{{ prod.ap }}/{{ prod.t }}</div><div class="rotulo">produtos aprovados ›</div></a>
+</div>
+<p class="suave pequeno" style="margin-top:.6rem">Valor das notas {{ resumo.valor|brl }} · CBS destacada {{ resumo.cbs|brl }} · IBS destacado {{ resumo.ibs|brl }}</p>
+
+{% if top %}
+<h2>Erros mais frequentes</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Regra</th><th>O que está errado</th><th class="num">Notas</th></tr></thead>
+  <tbody>{% for t in top %}
+    <tr><td><span class="selo {{ 'critico' if t.crit else 'atencao' }}">{{ t.regra }}</span></td><td>{{ regras.get(t.regra, '') }}</td><td class="num">{{ t.notas }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+<h2>Notas</h2>
+<form class="filtros" method="get">
+  <input type="search" name="q" value="{{ busca }}" placeholder="Número, chave ou cliente">
+  <select name="status">
+    <option value="">Todas as situações</option>
+    {% for s in ['critico', 'atencao', 'ok'] %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s|rotulo }}</option>{% endfor %}
+  </select>
+  <select name="tipo">
+    <option value="">Saídas e entradas</option>
+    {% for s in ['saida', 'entrada'] %}<option value="{{ s }}" {{ 'selected' if tipo == s }}>{{ s|rotulo }}</option>{% endfor %}
+  </select>
+  <button class="botao claro mini">Filtrar</button>
+</form>
+{% if notas %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Número</th><th>Emissão</th><th class="esconde-celular">Destinatário</th><th class="num">Valor</th><th>Situação</th></tr></thead>
+  <tbody>{% for n in notas %}
+    <tr class="clicavel" onclick="location.href='{{ url_for('web.nota', nid=n.id) }}'">
+      <td><a href="{{ url_for('web.nota', nid=n.id) }}">{{ n.numero }}</a>{% if n.tipo == 'entrada' %} <span class="selo neutro">entrada</span>{% endif %}<br><span class="suave pequeno">{{ 'NFC-e' if n.modelo == '65' else 'NF-e' }} série {{ n.serie }}</span></td>
+      <td>{{ n.emissao|data }}</td>
+      <td class="esconde-celular">{{ n.dest_nome or '-' }}</td>
+      <td class="num">{{ n.valor_total|brl }}</td>
+      <td><span class="selo {{ n.status }}">{{ n.status|rotulo }}</span>{% if n.qtd_criticos %} <span class="pequeno suave">{{ n.qtd_criticos }} erro(s)</span>{% endif %}</td>
+    </tr>
+  {% endfor %}</tbody>
+</table></div>
+{% if paginas > 1 %}
+<div class="paginacao">
+  {% if pagina > 1 %}<a class="botao claro mini" href="?p={{ pagina - 1 }}&status={{ status }}&tipo={{ tipo }}&q={{ busca|urlencode }}">‹ Anterior</a>{% endif %}
+  <span class="suave">Página {{ pagina }} de {{ paginas }} · {{ total }} notas</span>
+  {% if pagina < paginas %}<a class="botao claro mini" href="?p={{ pagina + 1 }}&status={{ status }}&tipo={{ tipo }}&q={{ busca|urlencode }}">Próxima ›</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="cartao"><p>Nenhuma nota{% if status or busca or tipo %} com esses filtros{% endif %}.</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,101 @@
+"""Zaltrix Fiscal: auditoria de IBS/CBS para contadores e empresas."""
+from __future__ import annotations
+
+import os
+import secrets
+from pathlib import Path
+
+from flask import Flask, abort, g, request, session
+
+from . import db as dbmod
+
+VERSAO = "2.0.0"
+
+
+def create_app(config: dict | None = None) -> Flask:
+    app = Flask(__name__, instance_relative_config=True)
+    raiz = Path(__file__).resolve().parent.parent
+    app.config.update(
+        SECRET_KEY=os.environ.get("SECRET_KEY") or "troque-esta-chave-em-producao",
+        DATABASE=os.environ.get("DATABASE_PATH") or str(raiz / "instance" / "zaltrix_fiscal.db"),
+        MAX_CONTENT_LENGTH=int(os.environ.get("MAX_UPLOAD_MB", "200")) * 1024 * 1024,
+        SUPERADMIN_EMAILS=[e.strip().lower() for e in os.environ.get("SUPERADMIN_EMAILS", "").split(",") if e.strip()],
+        USAR_IA=os.environ.get("USAR_IA", "1") == "1",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SEGURO", "0") == "1",
+        PERMANENT_SESSION_LIFETIME=60 * 60 * 12,
+        NOME_PRODUTO=os.environ.get("NOME_PRODUTO", "Zaltrix Fiscal"),
+    )
+    if config:
+        app.config.update(config)
+
+    dbmod.inicializar(app.config["DATABASE"])
+    app.teardown_appcontext(dbmod.fechar_db)
+
+    from .auth import bp as auth_bp, carregar_usuario
+    from .web import bp as web_bp
+    from .admin import bp as admin_bp
+    from .api import bp as api_bp
+    from .solucoes import bp as sol_bp
+    from .assistente import bp as assistente_bp
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(web_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(sol_bp)
+    app.register_blueprint(assistente_bp)
+
+    @app.before_request
+    def antes():
+        carregar_usuario()
+        if request.method == "POST" and not request.path.startswith("/api/"):
+            enviado = request.form.get("csrf") or request.headers.get("X-CSRF")
+            if not enviado or not secrets.compare_digest(enviado, session.get("csrf", "")):
+                abort(400, "Formulário expirado. Volte, recarregue a página e tente de novo.")
+
+    def _nao_lidos():
+        if g.get("escritorio") is None:
+            return 0
+        from .alertas import nao_lidos
+        return nao_lidos(dbmod.get_db(), g.escritorio["id"])
+
+    @app.context_processor
+    def contexto():
+        if "csrf" not in session:
+            session["csrf"] = secrets.token_urlsafe(32)
+        return {
+            "csrf_token": session["csrf"],
+            "usuario": g.get("usuario"),
+            "escritorio": g.get("escritorio"),
+            "nome_produto": app.config["NOME_PRODUTO"],
+            "versao": VERSAO,
+            "alertas_nao_lidos": _nao_lidos(),
+        }
+
+    from .filtros import registrar_filtros
+    registrar_filtros(app)
+
+    @app.after_request
+    def seguranca(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        return resp
+
+    @app.errorhandler(400)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    @app.errorhandler(413)
+    def erro(e):
+        from flask import render_template
+        msgs = {413: "Arquivo grande demais. Divida o .zip em partes menores."}
+        return render_template("erro.html", codigo=e.code,
+                               mensagem=msgs.get(e.code) or getattr(e, "description", "")), e.code
+
+    @app.get("/saude")
+    def saude():
+        return {"status": "ok", "versao": VERSAO}
+
+    return app

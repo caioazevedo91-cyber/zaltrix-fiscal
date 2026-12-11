@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Chamados e assistente{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('admin.inicio') }}">Administração</a> ›</p>
+<h1>Assistente e chamados</h1>
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ m.conversas }}</div><div class="rotulo">conversas com o assistente</div></div>
+  <div class="cartao"><div class="numero verde">{{ resolvidas|round|int }}%</div><div class="rotulo">resolvidas sem chamado</div></div>
+  <div class="cartao"><div class="numero">{{ m.uteis }} / {{ m.nao_uteis }}</div><div class="rotulo">respostas úteis / não úteis</div></div>
+  <div class="cartao"><div class="numero">{{ m.com_ia }}</div><div class="rotulo">respostas com IA (o resto no modo básico)</div></div>
+</div>
+
+<h2>Chamados</h2>
+{% for c in lista %}
+<div class="cartao" style="margin-bottom:.8rem">
+  <b>#{{ c.id }} {{ c.assunto }}</b> <span class="selo {{ 'critico' if c.status == 'aberto' else 'ok' }}">{{ c.status }}</span>
+  <div class="suave pequeno">{{ c.escritorio }} · {{ c.usuario or '-' }} · {{ c.criado_em|data }}</div>
+  <p style="white-space:pre-wrap">{{ c.descricao }}</p>
+  {% if c.resposta %}<p><b>Resposta:</b> {{ c.resposta }}</p>{% endif %}
+  {% if c.status != 'fechado' %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="chamado_id" value="{{ c.id }}">
+    <textarea name="resposta" rows="3" placeholder="Resposta ao cliente"></textarea>
+    <p class="acoes" style="margin-top:.5rem"><button class="botao mini">Responder</button><button class="botao claro mini" name="acao" value="fechar">Fechar</button></p>
+  </form>
+  {% endif %}
+</div>
+{% else %}<div class="cartao"><p>Nenhum chamado.</p></div>{% endfor %}
+
+<h2>Últimas perguntas dos clientes</h2>
+<div class="cartao"><ul>{% for d in duvidas %}<li>{{ d.conteudo[:160] }}</li>{% endfor %}</ul>
+<p class="suave pequeno">Perguntas que se repetem e não têm boa resposta viram artigos novos na base de conhecimento.</p></div>
+{% endblock %}

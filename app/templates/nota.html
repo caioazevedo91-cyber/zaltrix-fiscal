@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Nota {{ n.numero }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> › <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>{{ 'NFC-e' if n.modelo == '65' else 'NF-e' }} {{ n.numero }} <span class="selo {{ n.status }}">{{ n.status|rotulo }}</span></h1>
+    <p class="suave">Série {{ n.serie }} · emitida em {{ n.emissao|data }} · {{ n.tipo|rotulo }} · {{ n.valor_total|brl }}</p>
+    <p class="suave pequeno mono">{{ n.chave }}</p>
+  </div>
+</div>
+<div class="grade">
+  <div class="cartao"><div class="rotulo">Emitente</div><b>{{ n.emit_nome }}</b><div class="pequeno suave">{{ n.emit_cnpj|cnpj }}</div></div>
+  <div class="cartao"><div class="rotulo">Destinatário</div><b>{{ n.dest_nome or 'Não identificado' }}</b><div class="pequeno suave">{{ (n.dest_doc or '')|cnpj }}</div></div>
+  <div class="cartao"><div class="rotulo">CBS / IBS destacados</div><b>{{ n.v_cbs|brl }} / {{ n.v_ibs|brl }}</b></div>
+</div>
+
+{% set gerais = por_item.get(None, []) %}
+{% if gerais %}
+<h2>Erros nos totais da nota</h2>
+{% for a in gerais %}
+  <div class="achado {{ a.severidade }}"><b>{{ a.regra }} · {{ regras.get(a.regra) }}</b><br>{{ a.mensagem }}<br><span class="corrigir">Como corrigir: {{ a.sugestao }}</span></div>
+{% endfor %}
+{% endif %}
+
+<h2>Itens</h2>
+{% for i in itens %}
+<div class="cartao" style="margin-bottom:.8rem">
+  <div class="cabecalho" style="margin:0">
+    <div><b>{{ i.n_item }}. {{ i.descricao }}</b><br>
+      <span class="suave pequeno">Código {{ i.codigo }} · NCM {{ i.ncm }} · CFOP {{ i.cfop }} · {{ i.v_prod|brl }}</span></div>
+    {% set lista = por_item.get(i.n_item, []) %}
+    {% if not lista %}<span class="selo ok">Sem erro</span>{% endif %}
+  </div>
+  <div class="tabela-wrap" style="margin:.6rem 0;box-shadow:none"><table>
+    <thead><tr><th>CST</th><th>cClassTrib</th><th class="num">Base</th><th class="num">CBS %</th><th class="num">CBS</th><th class="num">IBS UF %</th><th class="num">IBS Mun %</th><th class="num">IBS</th></tr></thead>
+    <tbody><tr>
+      <td>{{ i.cst or '-' }}</td><td>{{ i.cclasstrib or '-' }}</td><td class="num">{{ i.v_bc|num }}</td>
+      <td class="num">{{ i.p_cbs|num(4) }}</td><td class="num">{{ i.v_cbs|num }}</td>
+      <td class="num">{{ i.p_ibs_uf|num(4) }}</td><td class="num">{{ i.p_ibs_mun|num(4) }}</td>
+      <td class="num">{{ (((i.v_ibs_uf or 0) + (i.v_ibs_mun or 0)) if (i.v_ibs_uf is not none or i.v_ibs_mun is not none) else none)|num }}</td>
+    </tr></tbody>
+  </table></div>
+  {% for a in por_item.get(i.n_item, []) %}
+    <div class="achado {{ a.severidade }}"><b>{{ a.regra }} · {{ regras.get(a.regra) }}</b><br>{{ a.mensagem }}<br><span class="corrigir">Como corrigir: {{ a.sugestao }}</span></div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

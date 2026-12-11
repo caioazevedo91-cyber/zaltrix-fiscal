@@ -1,0 +1,18 @@
+cst,descricao
+000,Tributação integral
+010,Tributação com alíquotas uniformes
+011,Tributação com alíquotas uniformes reduzidas
+200,Alíquota reduzida
+210,Alíquota reduzida com redutor de base de cálculo
+220,Alíquota fixa
+221,Alíquota fixa proporcional
+222,Redução de base de cálculo
+400,Isenção
+410,Imunidade e não incidência
+510,Diferimento
+550,Suspensão
+620,Tributação monofásica
+800,Transferência de crédito
+810,Ajustes
+820,Tributação em declaração de regime específico
+830,Exclusão da base de cálculo

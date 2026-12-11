@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoria de IBS e CBS{% endblock %}
+{% block fora %}
+<section class="heroi">
+  <div class="dentro">
+    <div class="marca" style="margin-bottom:1.5rem">Zaltrix <span>Fiscal</span></div>
+    <h1>Descubra em minutos o que está errado no IBS e na CBS das notas dos seus clientes.</h1>
+    <p>Envie os XML de NF-e e NFC-e em lote. O sistema confere cada item, sugere a classificação tributária de cada produto e entrega um relatório pronto com a marca do seu escritório.</p>
+    <div class="acoes" style="margin-top:1.4rem">
+      <a class="botao" href="{{ url_for('auth.cadastrar') }}">Criar conta grátis</a>
+      <a class="botao claro" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" href="{{ url_for('auth.entrar') }}">Entrar</a>
+    </div>
+  </div>
+</section>
+<section class="beneficios">
+  <div class="cartao"><h3>Auditor de XML</h3><p class="suave">Confere o grupo IBS/CBS, CST, cClassTrib, alíquotas, valores e totais de milhares de notas de uma vez.</p></div>
+  <div class="cartao"><h3>Classificação com IA</h3><p class="suave">Sugere o CST e o cClassTrib de cada produto pelo NCM. O contador aprova e o sistema passa a cobrar essa classificação nas próximas notas.</p></div>
+  <div class="cartao"><h3>Painel de todos os clientes</h3><p class="suave">Veja quais empresas têm notas com risco de rejeição e envie o diagnóstico em PDF com um clique.</p></div>
+  <div class="cartao"><h3>Feito para farmácias</h3><p class="suave">Confere redução de 60% e alíquota zero de medicamentos e avisa no mesmo dia quando a lista do governo muda.</p></div>
+  <div class="cartao"><h3>Dinheiro de volta</h3><p class="suave">Estima o PIS/Cofins monofásico pago a mais no Simples e mostra o crédito em risco nas notas dos fornecedores.</p></div>
+  <div class="cartao"><h3>Assistente com IA</h3><p class="suave">Responde dúvidas sobre as notas, os erros e a reforma consultando os dados do escritório, 24 horas por dia.</p></div>
+  <div class="cartao"><h3>Simulador da transição</h3><p class="suave">Mostre ao cliente quanto a reforma pode pesar de 2026 a 2033 e quanto ajustar no preço.</p></div>
+</section>
+<section class="beneficios" style="margin-top:0">
+  {% for k, p in planos.items() if p.publico %}
+  <div class="cartao" style="text-align:center">
+    <h3>{{ p.nome }}</h3>
+    <div class="numero">R$ {{ p.preco }}<span class="suave" style="font-size:.9rem;font-weight:400">/mês</span></div>
+    <p class="suave">{{ p.descricao }}<br>{{ 'até ' ~ p.limite ~ ' CNPJs' if p.limite > 1 else '1 CNPJ' }}</p>
+    <a class="botao" href="{{ url_for('auth.cadastrar') }}">Testar grátis</a>
+  </div>
+  {% endfor %}
+</section>
+<p class="suave" style="text-align:center">Acima do limite: R$ {{ preco_extra }} por CNPJ adicional. Plano anual com 2 meses grátis.</p>
+<footer>{{ nome_produto }} v{{ versao }}</footer>
+{% endblock %}

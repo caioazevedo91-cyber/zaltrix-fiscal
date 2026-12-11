@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Resultado do envio{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> ›</p>
+<h1>Resultado do envio</h1>
+<p class="suave">{{ l.arquivo_nome }} · {{ l.criado_em|data }} · {{ l.total_arquivos }} arquivo(s)</p>
+
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ l.total_notas }}</div><div class="rotulo">notas lidas</div></div>
+  <div class="cartao"><div class="numero verde">{{ l.total_notas - l.notas_criticas - l.notas_atencao }}</div><div class="rotulo">sem erro</div></div>
+  <div class="cartao"><div class="numero amarelo">{{ l.notas_atencao }}</div><div class="rotulo">com atenção</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ l.notas_criticas }}</div><div class="rotulo">com erro crítico</div></div>
+</div>
+
+{% if empresas %}
+<h2>Por empresa</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Empresa</th><th class="num">Notas</th><th class="num">Críticas</th><th class="num">Atenção</th><th></th></tr></thead>
+  <tbody>{% for e in empresas %}
+    <tr><td><b>{{ e.razao_social }}</b><br><span class="suave pequeno">{{ e.cnpj|cnpj }}</span></td>
+      <td class="num">{{ e.notas }}</td><td class="num">{{ e.cr }}</td><td class="num">{{ e.at }}</td>
+      <td><a class="botao mini" href="{{ url_for('web.empresa', eid=e.id) }}">Ver notas</a>
+          <a class="botao claro mini" href="{{ url_for('web.produtos', eid=e.id) }}">Produtos</a></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+{% if top %}
+<h2>O que foi encontrado</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Regra</th><th>Problema</th><th class="num">Notas</th></tr></thead>
+  <tbody>{% for t in top %}<tr><td>{{ t.regra }}</td><td>{{ regras.get(t.regra) }}</td><td class="num">{{ t.notas }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+{% if invalidos %}
+<h2>Arquivos não lidos ({{ invalidos|length }})</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Arquivo</th><th>Motivo</th></tr></thead>
+  <tbody>{% for i in invalidos[:200] %}<tr><td class="mono">{{ i.arquivo }}</td><td>{{ i.motivo }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+<p style="margin-top:1.4rem"><a class="botao claro" href="{{ url_for('web.enviar') }}">Enviar mais notas</a></p>
+{% endblock %}

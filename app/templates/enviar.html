@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Enviar notas{% endblock %}
+{% block conteudo %}
+<h1>Enviar notas</h1>
+<p class="suave">Envie os XML de NF-e e NFC-e, um por um ou vários dentro de um arquivo .zip (até 20 mil notas por envio).</p>
+<div class="cartao" style="max-width:720px">
+  <form method="post" enctype="multipart/form-data" id="form-envio">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label for="empresa_id">De qual empresa são as notas?</label>
+    <select id="empresa_id" name="empresa_id">
+      <option value="">Descobrir pelo CNPJ do emitente (cadastra empresas novas)</option>
+      {% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if selecionada == e.id|string }}>{{ e.razao_social }} ({{ e.cnpj|cnpj }})</option>{% endfor %}
+    </select>
+    <p class="suave pequeno">Escolhendo uma empresa, notas emitidas por outros CNPJs entram como notas de entrada (compras).</p>
+    <div class="envio" style="margin-top:1rem">
+      <b>Arquivos .xml ou .zip</b>
+      <input type="file" name="arquivos" accept=".xml,.zip" multiple required>
+      <span class="suave pequeno">Tamanho máximo por envio: 200 MB</span>
+    </div>
+    <p style="margin-top:1rem"><button class="botao" id="btn-enviar">Enviar e auditar</button></p>
+  </form>
+</div>
+<script>
+document.getElementById('form-envio').addEventListener('submit', function () {
+  var b = document.getElementById('btn-enviar'); b.disabled = true; b.textContent = 'Analisando as notas, aguarde...';
+});
+</script>
+{% endblock %}

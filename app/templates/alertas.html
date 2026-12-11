@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Alertas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Alertas e novidades</h1><p class="suave">Erros encontrados nos envios, mudanças na lista de alíquota zero e nas regras do sistema.</p></div>
+</div>
+
+<div class="cartao" style="margin-bottom:1.2rem">
+  <h3 style="margin-top:0">Resumo do mês</h3>
+  <pre style="white-space:pre-wrap;font:inherit;margin:0">{{ resumo.texto }}</pre>
+  <form method="post" style="margin-top:.8rem" class="acoes">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <button class="botao claro mini" name="acao" value="enviar_resumo">Enviar ao WhatsApp/CRM (webhook)</button>
+    <button type="button" class="botao claro mini" onclick="navigator.clipboard.writeText({{ resumo.texto|tojson }});this.textContent='Copiado'">Copiar texto</button>
+  </form>
+</div>
+
+{% if lista %}
+{% for a in lista %}
+  <div class="achado {{ 'critico' if a.tipo == 'envio' else 'atencao' if a.tipo == 'lista_zero' else 'info' }}">
+    <b>{{ a.titulo }}</b> <span class="suave pequeno">· {{ a.criado_em|data }}{% if not a.lido %} · <span class="selo atencao">novo</span>{% endif %}</span><br>
+    {{ a.mensagem }}{% if a.link %} <a href="{{ a.link }}">Ver ›</a>{% endif %}
+  </div>
+{% endfor %}
+{% else %}
+<div class="cartao"><p>Nenhum alerta ainda.</p></div>
+{% endif %}
+{% endblock %}

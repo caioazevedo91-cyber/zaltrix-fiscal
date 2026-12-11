@@ -1,0 +1,21 @@
+<div id="assistente" class="{{ classe }}" data-csrf="{{ csrf_token }}">
+  <div class="as-topo">
+    <b>Assistente Zaltrix</b>
+    <button type="button" class="as-nova" title="Começar nova conversa">Nova</button>
+    <button type="button" class="as-suporte" title="Abrir chamado para uma pessoa">Falar com o suporte</button>
+    {% if classe == 'flutuante' %}<button type="button" class="as-fechar" title="Fechar">✕</button>{% endif %}
+  </div>
+  <div class="as-mensagens">
+    <div class="as-msg assistente"><p>Olá, {{ usuario.nome.split(' ')[0] }}! Consulto suas empresas, notas, produtos e as regras da reforma. Pergunte o que quiser.</p>
+      <div class="as-sugestoes">
+        <button type="button">Como estão minhas empresas?</button>
+        <button type="button">O que significa a regra R08?</button>
+        <button type="button">Quais as novidades e alertas?</button>
+        <button type="button">Como aprovar a classificação dos produtos?</button>
+        <button type="button">Medicamentos têm alíquota zero?</button>
+      </div>
+    </div>
+  </div>
+  <form><textarea placeholder="Escreva sua pergunta..." aria-label="Pergunta"></textarea><button class="botao">Enviar</button></form>
+  <div class="as-rodape">O assistente consulta só os dados do seu escritório e não altera nada. Confira orientações legais com o contador responsável.</div>
+</div>

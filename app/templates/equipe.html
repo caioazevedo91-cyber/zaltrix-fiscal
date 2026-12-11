@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titulo %}Equipe e API{% endblock %}
+{% block conteudo %}
+<h1>Equipe e API</h1>
+<p class="suave">{{ escritorio.nome }} · plano {{ escritorio.plano }} · {{ uso }} de {{ escritorio.limite_cnpjs }} empresas usadas</p>
+
+<h2>Pessoas com acesso</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th></th></tr></thead>
+  <tbody>{% for m in membros %}
+    <tr><td>{{ m.nome }}</td><td>{{ m.email }}</td><td>{{ 'Dono' if m.papel == 'dono' else 'Membro' }}</td>
+      <td>{% if usuario.papel == 'dono' and m.id != usuario.id %}
+        <form method="post" onsubmit="return confirm('Remover {{ m.nome }}?')" style="margin:0">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="remover">
+          <input type="hidden" name="usuario_id" value="{{ m.id }}"><button class="botao claro mini">Remover</button></form>
+      {% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+
+{% if usuario.papel == 'dono' %}
+<div class="cartao form" style="margin-top:1rem">
+  <h3>Adicionar pessoa</h3>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="adicionar">
+    <label>Nome</label><input type="text" name="nome" required>
+    <label>E-mail</label><input type="email" name="email" required>
+    <label>Senha inicial</label><input type="password" name="senha" required autocomplete="new-password">
+    <label>Papel</label><select name="papel"><option value="membro">Membro (usa o sistema)</option><option value="dono">Dono (também gerencia equipe e exclui dados)</option></select>
+    <p style="margin-top:1rem"><button class="botao">Adicionar</button></p>
+  </form>
+</div>
+
+<h2>Integração por API</h2>
+<div class="cartao">
+  <p>Use esta chave para o ERP ou o emissor enviar notas automaticamente. Guarde em local seguro.</p>
+  <code class="token">{{ escritorio.api_token }}</code>
+  <p class="suave pequeno" style="margin-top:.8rem">Exemplo: <span class="mono">curl -H "Authorization: Bearer SUA_CHAVE" -F arquivo=@notas.zip {{ request.host_url }}api/v1/auditar</span></p>
+  <form method="post" onsubmit="return confirm('Gerar nova chave? A atual para de funcionar.')">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="token">
+    <button class="botao claro mini">Gerar nova chave</button>
+  </form>
+</div>
+<h2>Webhook para WhatsApp ou CRM</h2>
+<div class="cartao">
+  <p>Cada alerta novo (erro em envio, mudança da lista de alíquota zero, resumo do mês) é enviado em JSON para esta URL. Use a URL de entrada do seu CRM ou da ferramenta de WhatsApp.</p>
+  <form method="post" style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="webhook">
+    <input type="text" name="webhook_url" value="{{ escritorio.webhook_url or '' }}" placeholder="https://..." style="max-width:460px">
+    <button class="botao claro mini">Salvar</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
