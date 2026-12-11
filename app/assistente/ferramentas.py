@@ -25,6 +25,7 @@ class Contexto:
     escritorio_id: int
     usuario_id: int | None
     conversa_id: int | None
+    empresa_restrita: int | None = None   # usuário cliente: só a própria empresa
     _ref: object = None
     usadas: list = field(default_factory=list)
 
@@ -46,7 +47,7 @@ def _empresa(ctx: Contexto, empresa_id) -> dict:
     except (TypeError, ValueError):
         raise ErroFerramenta("Informe empresa_id (use buscar_empresa ou painel_escritorio para achar o número).")
     e = ctx.db.execute("SELECT * FROM empresas WHERE id=? AND escritorio_id=?", (eid, ctx.escritorio_id)).fetchone()
-    if e is None:
+    if e is None or (ctx.empresa_restrita and e["id"] != ctx.empresa_restrita):
         raise ErroFerramenta("Empresa não encontrada neste escritório.")
     return dict(e)
 
@@ -66,18 +67,22 @@ def painel_escritorio(ctx, a):
                          COALESCE(SUM(n.status='critico'),0) criticas, COALESCE(SUM(n.status='atencao'),0) atencao,
                          (SELECT COUNT(*) FROM produtos p WHERE p.empresa_id=e.id AND p.status='pendente') produtos_pendentes
                          FROM empresas e LEFT JOIN notas n ON n.empresa_id=e.id WHERE e.escritorio_id=?
-                         GROUP BY e.id ORDER BY criticas DESC LIMIT 40""", (ctx.escritorio_id,)).fetchall()
+                         AND (? IS NULL OR e.id=?)
+                         GROUP BY e.id ORDER BY criticas DESC LIMIT 40""",
+                      (ctx.escritorio_id, ctx.empresa_restrita, ctx.empresa_restrita)).fetchall()
+    from ..saude import da_empresa
     return {"escritorio": esc["nome"], "plano": esc["plano"], "limite_empresas": esc["limite_cnpjs"],
             "total_empresas": len(rows),
-            "empresas": [dict(r, link=f"/empresas/{r['id']}") for r in rows]}
+            "empresas": [dict(r, link=f"/empresas/{r['id']}", saude_fiscal=da_empresa(db, r["id"])["nota"]) for r in rows]}
 
 
 def buscar_empresa(ctx, a):
     t = str(a.get("texto", "")).strip()
     dig = "".join(c for c in t if c.isdigit())
     rows = ctx.db.execute("""SELECT id, razao_social, cnpj, regime, segmento FROM empresas
-                             WHERE escritorio_id=? AND (razao_social LIKE ? OR (?<>'' AND cnpj LIKE ?)) LIMIT 10""",
-                          (ctx.escritorio_id, f"%{t}%", dig, f"%{dig}%")).fetchall()
+                             WHERE escritorio_id=? AND (? IS NULL OR id=?)
+                             AND (razao_social LIKE ? OR (?<>'' AND cnpj LIKE ?)) LIMIT 10""",
+                          (ctx.escritorio_id, ctx.empresa_restrita, ctx.empresa_restrita, f"%{t}%", dig, f"%{dig}%")).fetchall()
     return {"empresas": [dict(r, link=f"/empresas/{r['id']}") for r in rows]}
 
 
@@ -93,7 +98,11 @@ def resumo_empresa(ctx, a):
     p = db.execute("""SELECT COUNT(*) total, COALESCE(SUM(status='aprovado'),0) aprovados,
                       COALESCE(SUM(lista_zero),0) lista_zero, COALESCE(SUM(imposto_seletivo),0) imposto_seletivo,
                       COALESCE(SUM(monofasico),0) monofasicos FROM produtos WHERE empresa_id=?""", (e["id"],)).fetchone()
+    from ..saude import da_empresa, media_segmento
+    sd = da_empresa(db, e["id"])
     return {"empresa": {k: e[k] for k in ("id", "razao_social", "cnpj", "regime", "segmento")},
+            "saude_fiscal": {"nota_0_a_100": sd["nota"], "faixa": sd["rotulo"],
+                             "media_do_segmento": (media_segmento(db, e["segmento"]) or {}).get("media")},
             "notas": dict(r), "erros_mais_frequentes": [dict(t, descricao=REGRAS.get(t["regra"])) for t in top],
             "produtos": dict(p),
             "links": {"empresa": f"/empresas/{e['id']}", "produtos": f"/empresas/{e['id']}/produtos",
@@ -124,8 +133,8 @@ def detalhar_nota(ctx, a):
         ch = "".join(c for c in str(a["chave"]) if c.isdigit())
         n = db.execute("SELECT * FROM notas WHERE chave=? AND escritorio_id=?", (ch, ctx.escritorio_id)).fetchone()
     elif a.get("numero"):
-        q = "SELECT * FROM notas WHERE numero=? AND escritorio_id=?"
-        p = [str(a["numero"]), ctx.escritorio_id]
+        q = "SELECT * FROM notas WHERE numero=? AND escritorio_id=? AND (? IS NULL OR empresa_id=?)"
+        p = [str(a["numero"]), ctx.escritorio_id, ctx.empresa_restrita, ctx.empresa_restrita]
         if a.get("empresa_id"):
             q += " AND empresa_id=?"; p.append(int(a["empresa_id"]))
         rows = db.execute(q + " ORDER BY emissao DESC LIMIT 5", p).fetchall()
@@ -133,7 +142,7 @@ def detalhar_nota(ctx, a):
             return {"varias_notas": [dict(id=r["id"], numero=r["numero"], emitente=r["emit_nome"], emissao=r["emissao"])
                                      for r in rows], "dica": "Há mais de uma nota com esse número; peça a empresa."}
         n = rows[0] if rows else None
-    if n is None:
+    if n is None or (ctx.empresa_restrita and n["empresa_id"] != ctx.empresa_restrita):
         raise ErroFerramenta("Nota não encontrada neste escritório.")
     itens = db.execute("""SELECT n_item, codigo, descricao, ncm, v_prod, cst, cclasstrib, v_bc, p_cbs, v_cbs, p_ibs_uf, v_ibs_uf
                           FROM itens WHERE nota_id=? ORDER BY n_item LIMIT 40""", (n["id"],)).fetchall()
@@ -211,11 +220,15 @@ def creditos_nas_compras(ctx, a):
 
 def alertas_recentes(ctx, a):
     rows = ctx.db.execute("SELECT tipo, titulo, mensagem, link, criado_em FROM alertas WHERE escritorio_id=? "
-                          "ORDER BY id DESC LIMIT ?", (ctx.escritorio_id, _lim(a.get("limite"), 8, 20))).fetchall()
+                          "AND (? IS NULL OR empresa_id=? OR (empresa_id IS NULL AND tipo='regra')) ORDER BY id DESC LIMIT ?",
+                          (ctx.escritorio_id, ctx.empresa_restrita, ctx.empresa_restrita,
+                           _lim(a.get("limite"), 8, 20))).fetchall()
     return {"alertas": [dict(r) for r in rows], "link": "/alertas"}
 
 
 def resumo_do_mes(ctx, a):
+    if ctx.empresa_restrita:
+        return resumo_empresa(ctx, {"empresa_id": ctx.empresa_restrita})
     r = resumo_mensal(ctx.db, ctx.escritorio_id, a.get("mes"))
     r["empresas"] = r["empresas"][:20]
     return r
@@ -231,8 +244,9 @@ def simular_transicao(ctx, a):
 
 def ultimos_envios(ctx, a):
     rows = ctx.db.execute("""SELECT id, arquivo_nome, total_arquivos, total_notas, notas_criticas, notas_atencao,
-                             arquivos_invalidos, criado_em FROM lotes WHERE escritorio_id=? ORDER BY id DESC LIMIT 5""",
-                          (ctx.escritorio_id,)).fetchall()
+                             arquivos_invalidos, criado_em FROM lotes WHERE escritorio_id=? AND (? IS NULL OR empresa_id=?)
+                             ORDER BY id DESC LIMIT 5""",
+                          (ctx.escritorio_id, ctx.empresa_restrita, ctx.empresa_restrita)).fetchall()
     out = []
     for r in rows:
         d = dict(r, link=f"/lotes/{r['id']}")
@@ -249,6 +263,13 @@ def abrir_chamado(ctx, a):
     cid = ctx.db.execute("INSERT INTO chamados (escritorio_id, usuario_id, conversa_id, assunto, descricao) VALUES (?,?,?,?,?)",
                          (ctx.escritorio_id, ctx.usuario_id, ctx.conversa_id, assunto, descricao)).lastrowid
     ctx.db.commit()
+    import os
+    from ..alertas import enviar_webhook
+    destino = os.environ.get("PLATAFORMA_WEBHOOK_URL")
+    if destino:
+        esc = ctx.db.execute("SELECT nome FROM escritorios WHERE id=?", (ctx.escritorio_id,)).fetchone()
+        enviar_webhook(destino, {"tipo": "chamado_novo", "chamado": cid, "escritorio": esc["nome"] if esc else "",
+                                 "assunto": assunto, "descricao": descricao[:1000]})
     return {"chamado": cid, "status": "aberto", "link": "/chamados",
             "mensagem": "Chamado aberto. A equipe responde pela tela Chamados e o cliente recebe um alerta."}
 

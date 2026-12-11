@@ -13,6 +13,8 @@
 </div>
 
 <div class="grade">
+  {% set fx = faixa(tot.saude) %}
+  <div class="cartao"><div class="numero saude-{{ fx[0] }}">{{ tot.saude if tot.saude is not none else '-' }}</div><div class="rotulo">saúde fiscal média (0 a 100)</div></div>
   <div class="cartao"><div class="numero">{{ tot.notas|inteiro }}</div><div class="rotulo">notas analisadas</div></div>
   <div class="cartao"><div class="numero vermelho">{{ tot.criticas|inteiro }}</div><div class="rotulo">notas com erro crítico</div></div>
   <div class="cartao"><div class="numero amarelo">{{ tot.atencao|inteiro }}</div><div class="rotulo">notas com atenção</div></div>
@@ -28,13 +30,15 @@
 {% else %}
 <div class="tabela-wrap">
 <table>
-  <thead><tr><th>Empresa</th><th class="esconde-celular">Regime</th><th class="num">Notas</th><th>Situação</th><th class="num">Críticas</th><th class="num esconde-celular">Produtos a revisar</th></tr></thead>
+  <thead><tr><th>Empresa</th><th class="esconde-celular">Regime</th><th class="num">Saúde</th><th class="num">Notas</th><th>Situação</th><th class="num">Críticas</th><th class="num esconde-celular">Produtos a revisar</th></tr></thead>
   <tbody>
   {% for e in empresas %}
     <tr class="clicavel" onclick="location.href='{{ url_for('web.empresa', eid=e.id) }}'">
       <td><a href="{{ url_for('web.empresa', eid=e.id) }}"><b>{{ e.razao_social }}</b></a><br><span class="suave pequeno">{{ e.cnpj|cnpj }}</span></td>
       <td class="esconde-celular">{{ e.regime|rotulo }}</td>
-      <td class="num">{{ e.notas|inteiro }}</td>
+      {% set sd = saude[e.id] %}
+      <td class="num"><span class="selo-saude saude-{{ sd.classe }}">{{ sd.nota if sd.nota is not none else '-' }}</span></td>
+      <td class="num">{{ e.notas|inteiro }}{% if dias[e.id] and dias[e.id] > 35 %}<br><span class="selo atencao" title="Última nota emitida em {{ e.ultima|data }}">sem notas há {{ dias[e.id] }} dias</span>{% endif %}</td>
       <td style="min-width:120px">
         {% if e.notas %}
           {% set ok = e.notas - e.criticas - e.atencao %}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block titulo %}{{ e.razao_social }}{% endblock %}
 {% block conteudo %}
-<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> ›</p>
+{% if not g.empresa_restrita %}<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> ›</p>{% endif %}
 <div class="cabecalho">
   <div>
     <h1>{{ e.razao_social }}</h1>
-    <p class="suave">CNPJ {{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}{% if e.uf %} · {{ e.uf }}{% endif %} · <a href="{{ url_for('web.empresa_editar', eid=e.id) }}">editar</a></p>
+    <p class="suave">CNPJ {{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}{% if e.uf %} · {{ e.uf }}{% endif %}{% if not g.empresa_restrita %} · <a href="{{ url_for('web.empresa_editar', eid=e.id) }}">editar</a>{% endif %}</p>
   </div>
   <div class="acoes">
     <a class="botao" href="{{ url_for('web.enviar', empresa=e.id) }}">Enviar notas</a>
@@ -18,6 +18,29 @@
   <a class="botao claro mini" href="{{ url_for('sol.compras', eid=e.id) }}">Créditos nas compras</a>
   <a class="botao claro mini" href="{{ url_for('sol.monofasico', eid=e.id) }}">Recuperação do monofásico</a>
   {% if e.segmento == 'farmacia' %}<span class="selo is" style="align-self:center">Farmácia</span>{% endif %}
+</div>
+
+<div class="cartao saude-cartao" style="margin-bottom:1rem">
+  <div style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap">
+    <div class="saude-bola saude-{{ saude.classe }}">{{ saude.nota if saude.nota is not none else '-' }}</div>
+    <div style="flex:1;min-width:220px">
+      <b>Saúde fiscal: {{ saude.rotulo }}</b>
+      <div class="suave pequeno">De 0 a 100. Cai com notas com erro e produtos sem classificação aprovada.
+        {% if media %}Média de empresas do mesmo segmento na plataforma: <b>{{ media.media }}</b> ({{ media.empresas }} empresas).{% endif %}</div>
+      {% if historico|length > 1 %}
+      <div class="historico" title="Nota de saúde por mês de emissão">
+        {% for h in historico %}<div class="hbar"><span class="saude-fundo-{{ h.classe }}" style="height:{{ (h.nota or 0) }}%"></span><small>{{ h.mes[5:7] }}/{{ h.mes[2:4] }}</small></div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% if not g.empresa_restrita %}
+    <div class="acoes" style="flex-direction:column;align-items:stretch">
+      <span class="pequeno suave">Pedir os XML do mês ao cliente:</span>
+      <a class="botao claro mini" href="{{ msg_xml.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="botao claro mini" href="{{ msg_xml.email }}">E-mail</a>
+    </div>
+    {% endif %}
+  </div>
 </div>
 
 <div class="grade">

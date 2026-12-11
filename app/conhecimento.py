@@ -87,7 +87,7 @@ def buscar(con, pergunta: str, limite: int = 4) -> list[dict]:
     # Só devolve artigos que cobrem pelo menos um terço dos termos da pergunta (evita resposta fora do assunto).
     from .fiscal.referencia import normalizar
     radicais = [normalizar(t)[:4] if len(t) >= 4 else normalizar(t) for t in termos]
-    minimo = max(1, -(-len(radicais) // 3))
+    minimo = len(radicais) if len(radicais) <= 2 else max(1, -(-len(radicais) // 3))
     bons = []
     for r in rows:
         texto = normalizar(r["titulo"] + " " + r["conteudo"])

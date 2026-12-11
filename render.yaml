@@ -22,6 +22,8 @@ services:
         value: demo@zaltrix.com.br
       - key: ANTHROPIC_API_KEY
         sync: false        # opcional: chave da IA (console.anthropic.com)
+      - key: PLATAFORMA_WEBHOOK_URL
+        sync: false        # opcional: recebe aviso de cada chamado novo
     # disk:
     #   name: dados
     #   mountPath: /data

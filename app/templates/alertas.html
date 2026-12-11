@@ -5,6 +5,7 @@
   <div><h1>Alertas e novidades</h1><p class="suave">Erros encontrados nos envios, mudanças na lista de alíquota zero e nas regras do sistema.</p></div>
 </div>
 
+{% if resumo %}
 <div class="cartao" style="margin-bottom:1.2rem">
   <h3 style="margin-top:0">Resumo do mês</h3>
   <pre style="white-space:pre-wrap;font:inherit;margin:0">{{ resumo.texto }}</pre>
@@ -14,6 +15,7 @@
     <button type="button" class="botao claro mini" onclick="navigator.clipboard.writeText({{ resumo.texto|tojson }});this.textContent='Copiado'">Copiar texto</button>
   </form>
 </div>
+{% endif %}
 
 {% if lista %}
 {% for a in lista %}

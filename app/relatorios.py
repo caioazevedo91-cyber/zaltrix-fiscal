@@ -66,8 +66,19 @@ def pdf_empresa(db, escritorio, empresa) -> bytes:
                              WHERE empresa_id=? AND status='critico' ORDER BY qtd_criticos DESC, emissao DESC LIMIT 40""",
                           (eid,)).fetchall()
 
-    el = [
-        Paragraph(f"<b>{escritorio['nome']}</b>", small),
+    topo = []
+    if escritorio["logo"]:
+        from reportlab.platypus import Image as RLImage
+        from reportlab.lib.utils import ImageReader
+        ir = ImageReader(io.BytesIO(escritorio["logo"]))
+        w, h = ir.getSize()
+        alt = 1.4 * cm
+        topo.append(RLImage(io.BytesIO(escritorio["logo"]), width=alt * w / h, height=alt, hAlign="LEFT"))
+    if escritorio["cor"]:
+        h1.textColor = colors.HexColor(escritorio["cor"])
+        h2.textColor = colors.HexColor(escritorio["cor"])
+    el = topo + [
+        Paragraph(f"<b>{escritorio['nome_exibicao'] or escritorio['nome']}</b>", small),
         Paragraph("Diagnóstico de IBS e CBS nas notas fiscais", h1),
         Paragraph(f"{empresa['razao_social']} &middot; CNPJ {_cnpj(empresa['cnpj'])} &middot; {REGIMES.get(empresa['regime'], empresa['regime'])}", p),
         Paragraph(f"Período das notas: {_data(tot['ini'])} a {_data(tot['fim'])} &middot; "
@@ -86,6 +97,12 @@ def pdf_empresa(db, escritorio, empresa) -> bytes:
         ("BOX", (0, 0), (-1, -1), 0.5, colors.grey),
     ]))
     el.append(t)
+
+    from .saude import da_empresa
+    sd = da_empresa(db, eid)
+    if sd["nota"] is not None:
+        cor = {"boa": "#0f7b5f", "atencao": "#a15c00", "critica": "#b42318"}.get(sd["classe"], "#555555")
+        el += [Spacer(1, 8), Paragraph(f'Saúde fiscal: <font color="{cor}"><b>{sd["nota"]} de 100 ({sd["rotulo"]})</b></font>', p)]
 
     conclusao = ("Todas as notas analisadas estão com o IBS e a CBS corretos." if n and not tot["cr"] and not tot["at"]
                  else f"{tot['cr'] or 0} nota(s) têm erro que pode gerar rejeição, multa ou perda de crédito. "
@@ -123,9 +140,12 @@ def pdf_empresa(db, escritorio, empresa) -> bytes:
         ]))
         el.append(t)
 
+    from .db import parametro
+    atual = parametro("regras_atualizadas_em", con=db)
     el += [Spacer(1, 14), Paragraph(
         "Relatório gerado automaticamente a partir dos XML enviados. As regras seguem a LC 214/2025 e as notas "
-        "técnicas vigentes na data de emissão e devem ser conferidas pelo contador responsável.", small)]
+        f"técnicas vigentes (regras do sistema atualizadas em {_data(atual)}) e devem ser conferidas pelo "
+        "contador responsável.", small)]
     doc.build(el)
     return buf.getvalue()
 
@@ -170,3 +190,26 @@ def excel_achados(db, empresa_id) -> bytes:
                          WHERE n.empresa_id=? ORDER BY n.emissao DESC, n.numero, a.n_item""", (empresa_id,)).fetchall()
     cab = ["Número", "Série", "Emissão", "Chave", "Item", "Código", "Produto", "Regra", "Gravidade", "Problema", "Como corrigir"]
     return _planilha("Erros", cab, [tuple(r) for r in rows])
+
+
+def csv_correcao(db, empresa_id, somente_aprovados=True) -> bytes:
+    """Arquivo de correção do cadastro para importar no ERP (separador ;, UTF-8 com BOM para o Excel).
+
+    Colunas: código do produto, descrição, NCM, CST e cClassTrib a usar, situação.
+    Usa a classificação aprovada; sem aprovação, a sugerida (marcada como "sugerida").
+    """
+    import csv
+    filtro = "AND status='aprovado'" if somente_aprovados else ""
+    rows = db.execute(f"""SELECT codigo, ean, descricao, ncm, status, cst_aprovado, cclasstrib_aprovado, cst_sugerido,
+                          cclasstrib_sugerido, cst_usado, cclasstrib_usado FROM produtos
+                          WHERE empresa_id=? {filtro} ORDER BY codigo""", (empresa_id,)).fetchall()
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["codigo", "ean", "descricao", "ncm", "cst_ibs_cbs", "cclasstrib", "situacao", "mudou"])
+    for r in rows:
+        cst = r["cst_aprovado"] or r["cst_sugerido"]
+        cls = r["cclasstrib_aprovado"] or r["cclasstrib_sugerido"]
+        mudou = "sim" if (cst, cls) != (r["cst_usado"], r["cclasstrib_usado"]) else "nao"
+        w.writerow([r["codigo"], r["ean"] or "", r["descricao"], r["ncm"], cst, cls,
+                    "aprovada" if r["status"] == "aprovado" else "sugerida", mudou])
+    return ("\ufeff" + buf.getvalue()).encode("utf-8")

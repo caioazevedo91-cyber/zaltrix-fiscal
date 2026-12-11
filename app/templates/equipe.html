@@ -8,7 +8,7 @@
 <div class="tabela-wrap"><table>
   <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th></th></tr></thead>
   <tbody>{% for m in membros %}
-    <tr><td>{{ m.nome }}</td><td>{{ m.email }}</td><td>{{ 'Dono' if m.papel == 'dono' else 'Membro' }}</td>
+    <tr><td>{{ m.nome }}</td><td>{{ m.email }}</td><td>{% if m.empresa_id %}Cliente: {{ m.empresa_nome }}{% elif m.papel == 'dono' %}Dono{% else %}Membro{% endif %}</td>
       <td>{% if usuario.papel == 'dono' and m.id != usuario.id %}
         <form method="post" onsubmit="return confirm('Remover {{ m.nome }}?')" style="margin:0">
           <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="remover">
@@ -25,8 +25,34 @@
     <label>Nome</label><input type="text" name="nome" required>
     <label>E-mail</label><input type="email" name="email" required>
     <label>Senha inicial</label><input type="password" name="senha" required autocomplete="new-password">
-    <label>Papel</label><select name="papel"><option value="membro">Membro (usa o sistema)</option><option value="dono">Dono (também gerencia equipe e exclui dados)</option></select>
+    <label>Tipo de acesso</label>
+    <select name="papel" id="papel" onchange="document.getElementById('campo-empresa').style.display = this.value === 'cliente' ? 'block' : 'none'">
+      <option value="membro">Membro da equipe (usa o sistema)</option>
+      <option value="dono">Dono (também gerencia equipe e exclui dados)</option>
+      <option value="cliente">Cliente do escritório (vê só a própria empresa)</option>
+    </select>
+    <div id="campo-empresa" style="display:none">
+      <label>Empresa do cliente</label>
+      <select name="empresa_id">{% for e in empresas %}<option value="{{ e.id }}">{{ e.razao_social }}</option>{% endfor %}</select>
+      <p class="suave pequeno">O cliente vê a saúde fiscal, as notas, os erros, os relatórios e o assistente só da empresa dele, e pode enviar as próprias notas. Não aprova produtos nem vê outras empresas.</p>
+    </div>
     <p style="margin-top:1rem"><button class="botao">Adicionar</button></p>
+  </form>
+</div>
+
+<h2>Sua marca</h2>
+<div class="cartao form">
+  <p>Seu logo, nome e cor aparecem nas telas e no relatório em PDF, inclusive para os seus clientes.</p>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="marca">
+    <label>Nome exibido</label><input type="text" name="nome_exibicao" value="{{ escritorio.nome_exibicao or '' }}" placeholder="{{ escritorio.nome }}">
+    <div class="linha-form">
+      <div><label>Cor principal</label><input type="color" name="cor" value="{{ escritorio.cor or '#12355b' }}" style="height:42px;width:100%"></div>
+      <div><label>Logo (PNG ou JPG)</label><input type="file" name="logo" accept="image/png,image/jpeg"></div>
+    </div>
+    {% if escritorio.logo %}<p><img src="{{ url_for('web.marca_logo') }}" alt="Logo atual" style="max-height:48px"><br>
+      <label style="font-weight:400"><input type="checkbox" name="remover_logo" value="1"> Remover logo</label></p>{% endif %}
+    <p style="margin-top:1rem"><button class="botao">Salvar marca</button></p>
   </form>
 </div>
 

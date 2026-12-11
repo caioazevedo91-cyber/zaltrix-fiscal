@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block titulo %}Nota {{ n.numero }}{% endblock %}
 {% block conteudo %}
-<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> › <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<p class="pequeno">{% if not g.empresa_restrita %}<a href="{{ url_for('web.painel') }}">Painel</a> › {% endif %}<a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
 <div class="cabecalho">
   <div>
     <h1>{{ 'NFC-e' if n.modelo == '65' else 'NF-e' }} {{ n.numero }} <span class="selo {{ n.status }}">{{ n.status|rotulo }}</span></h1>
     <p class="suave">Série {{ n.serie }} · emitida em {{ n.emissao|data }} · {{ n.tipo|rotulo }} · {{ n.valor_total|brl }}</p>
     <p class="suave pequeno mono">{{ n.chave }}</p>
+    <p class="fundamento">Regras do sistema atualizadas em {{ atualizado|data }}.</p>
   </div>
 </div>
 <div class="grade">
@@ -19,7 +20,7 @@
 {% if gerais %}
 <h2>Erros nos totais da nota</h2>
 {% for a in gerais %}
-  <div class="achado {{ a.severidade }}"><b>{{ a.regra }} · {{ regras.get(a.regra) }}</b><br>{{ a.mensagem }}<br><span class="corrigir">Como corrigir: {{ a.sugestao }}</span></div>
+  <div class="achado {{ a.severidade }}"><b>{{ a.regra }} · {{ regras.get(a.regra) }}</b><br>{{ a.mensagem }}<br><span class="corrigir">Como corrigir: {{ a.sugestao }}</span><div class="fundamento">Base: {{ fundamentos.get(a.regra, '') }}</div></div>
 {% endfor %}
 {% endif %}
 
@@ -42,7 +43,7 @@
     </tr></tbody>
   </table></div>
   {% for a in por_item.get(i.n_item, []) %}
-    <div class="achado {{ a.severidade }}"><b>{{ a.regra }} · {{ regras.get(a.regra) }}</b><br>{{ a.mensagem }}<br><span class="corrigir">Como corrigir: {{ a.sugestao }}</span></div>
+    <div class="achado {{ a.severidade }}"><b>{{ a.regra }} · {{ regras.get(a.regra) }}</b><br>{{ a.mensagem }}<br><span class="corrigir">Como corrigir: {{ a.sugestao }}</span><div class="fundamento">Base: {{ fundamentos.get(a.regra, '') }}</div></div>
   {% endfor %}
 </div>
 {% endfor %}

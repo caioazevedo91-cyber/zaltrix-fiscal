@@ -24,13 +24,14 @@ def _excedeu_limite(db, escritorio_id) -> bool:
 
 
 def conversar(db, escritorio_id: int, usuario_id: int | None, texto: str, conversa_id: int | None,
-              nome_escritorio: str, nome_usuario: str) -> dict:
+              nome_escritorio: str, nome_usuario: str, empresa_restrita: int | None = None) -> dict:
     texto = (texto or "").strip()[:MAX_TEXTO]
     if not texto:
         return {"erro": "Escreva sua pergunta."}
     conv = None
     if conversa_id:
-        conv = db.execute("SELECT * FROM conversas WHERE id=? AND escritorio_id=?", (conversa_id, escritorio_id)).fetchone()
+        conv = db.execute("SELECT * FROM conversas WHERE id=? AND escritorio_id=? AND usuario_id IS ?",
+                          (conversa_id, escritorio_id, usuario_id)).fetchone()
     if conv is None:
         cid = db.execute("INSERT INTO conversas (escritorio_id, usuario_id, titulo) VALUES (?,?,?)",
                          (escritorio_id, usuario_id, texto[:80])).lastrowid
@@ -43,7 +44,7 @@ def conversar(db, escritorio_id: int, usuario_id: int | None, texto: str, conver
                                             (cid,)).fetchall()]
     db.execute("INSERT INTO mensagens (conversa_id, papel, conteudo) VALUES (?,?,?)", (cid, "usuario", texto))
     db.commit()
-    ctx = Contexto(db, escritorio_id, usuario_id, cid)
+    ctx = Contexto(db, escritorio_id, usuario_id, cid, empresa_restrita)
     r = responder(ctx, historico, texto, nome_escritorio, nome_usuario)
     mid = db.execute("INSERT INTO mensagens (conversa_id, papel, conteudo, ferramentas, modo) VALUES (?,?,?,?,?)",
                      (cid, "assistente", r["texto"], json.dumps(ctx.usadas), r["modo"])).lastrowid
@@ -63,7 +64,7 @@ def pagina():
 def mensagem():
     dados = request.get_json(silent=True) or {}
     r = conversar(get_db(), g.escritorio["id"], g.usuario["id"], dados.get("texto", ""), dados.get("conversa_id"),
-                  g.escritorio["nome"], g.usuario["nome"])
+                  g.escritorio["nome"], g.usuario["nome"], g.empresa_restrita)
     return jsonify(r), (400 if "erro" in r else 200)
 
 
@@ -85,14 +86,15 @@ def suporte():
     dados = request.get_json(silent=True) or {}
     db = get_db()
     cid = dados.get("conversa_id")
-    conv = db.execute("SELECT * FROM conversas WHERE id=? AND escritorio_id=?", (cid, g.escritorio["id"])).fetchone() if cid else None
+    conv = db.execute("SELECT * FROM conversas WHERE id=? AND escritorio_id=? AND usuario_id=?",
+                      (cid, g.escritorio["id"], g.usuario["id"])).fetchone() if cid else None
     resumo = ""
     if conv:
         msgs = db.execute("SELECT papel, conteudo FROM mensagens WHERE conversa_id=? ORDER BY id DESC LIMIT 8",
                           (conv["id"],)).fetchall()
         resumo = "\n\n".join(f"{'Cliente' if m['papel'] == 'usuario' else 'Assistente'}: {m['conteudo'][:600]}"
                              for m in reversed(msgs))
-    ctx = Contexto(db, g.escritorio["id"], g.usuario["id"], conv["id"] if conv else None)
+    ctx = Contexto(db, g.escritorio["id"], g.usuario["id"], conv["id"] if conv else None, g.empresa_restrita)
     r = executar(ctx, "abrir_chamado", {"assunto": (dados.get("assunto") or (conv["titulo"] if conv else "Atendimento"))[:150],
                                         "descricao": (dados.get("descricao") or "") + ("\n\nConversa:\n" + resumo if resumo else "")})
     return jsonify(r)
@@ -101,8 +103,9 @@ def suporte():
 @bp.get("/chamados")
 @login_obrigatorio
 def chamados():
-    lista = get_db().execute("SELECT * FROM chamados WHERE escritorio_id=? ORDER BY id DESC LIMIT 100",
-                             (g.escritorio["id"],)).fetchall()
+    lista = get_db().execute("SELECT * FROM chamados WHERE escritorio_id=? AND (? IS NULL OR usuario_id=?) "
+                             "ORDER BY id DESC LIMIT 100",
+                             (g.escritorio["id"], g.empresa_restrita, g.usuario["id"])).fetchall()
     return render_template("chamados.html", lista=lista)
 
 
@@ -110,7 +113,8 @@ def chamados():
 @login_obrigatorio
 def conversa(cid):
     db = get_db()
-    c = db.execute("SELECT * FROM conversas WHERE id=? AND escritorio_id=?", (cid, g.escritorio["id"])).fetchone()
+    c = db.execute("SELECT * FROM conversas WHERE id=? AND escritorio_id=? AND usuario_id=?",
+                   (cid, g.escritorio["id"], g.usuario["id"])).fetchone()
     if c is None:
         abort(404)
     msgs = db.execute("SELECT id, papel, conteudo, util FROM mensagens WHERE conversa_id=? ORDER BY id", (cid,)).fetchall()

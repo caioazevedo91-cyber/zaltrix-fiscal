@@ -14,7 +14,7 @@ from .auth import superadmin_obrigatorio
 from flask import g
 
 from .alertas import criar_alerta
-from .db import get_db, referencia, registrar
+from .db import definir_parametro, get_db, referencia, registrar
 from .farmacia import radar_lista_zero
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -41,7 +41,28 @@ def inicio():
                                 (SELECT COUNT(*) FROM notas n WHERE n.escritorio_id=s.id) notas,
                                 (SELECT COUNT(*) FROM usuarios u WHERE u.escritorio_id=s.id) usuarios
                                 FROM escritorios s ORDER BY s.id DESC""").fetchall()
-    return render_template("admin.html", tabelas=TABELAS, contagem=contagem, escritorios=escritorios, planos=PLANOS)
+    return render_template("admin.html", tabelas=TABELAS, contagem=contagem, escritorios=escritorios, planos=PLANOS,
+                           ind=indicadores(db))
+
+
+def indicadores(db) -> dict:
+    """Números do negócio para o dono da plataforma (e para investidores)."""
+    from .saude import da_empresa
+    escs = db.execute("SELECT plano FROM escritorios").fetchall()
+    receita = sum((PLANOS.get(e["plano"], {}).get("preco") or 0) for e in escs)
+    pagantes = sum(1 for e in escs if (PLANOS.get(e["plano"], {}).get("preco") or 0) > 0)
+    por_plano = {}
+    for e in escs:
+        por_plano[e["plano"]] = por_plano.get(e["plano"], 0) + 1
+    notas_30 = db.execute("SELECT COUNT(*) FROM notas WHERE criado_em >= datetime('now','-30 days')").fetchone()[0]
+    ativos_30 = db.execute("SELECT COUNT(DISTINCT escritorio_id) FROM lotes WHERE criado_em >= datetime('now','-30 days')").fetchone()[0]
+    conversas_30 = db.execute("SELECT COUNT(*) FROM conversas WHERE criado_em >= datetime('now','-30 days')").fetchone()[0]
+    ids = [r["id"] for r in db.execute("SELECT id FROM empresas")]
+    notas_saude = [x for x in (da_empresa(db, i)["nota"] for i in ids) if x is not None]
+    return {"receita_mensal": receita, "escritorios": len(escs), "pagantes": pagantes, "por_plano": por_plano,
+            "empresas": len(ids), "notas_30": notas_30, "ativos_30": ativos_30, "conversas_30": conversas_30,
+            "saude_media": round(sum(notas_saude) / len(notas_saude)) if notas_saude else None,
+            "abertos": db.execute("SELECT COUNT(*) FROM chamados WHERE status='aberto'").fetchone()[0]}
 
 
 @bp.get("/tabela/<nome>")
@@ -92,6 +113,8 @@ def importar_tabela(nome):
     db.execute(f"DELETE FROM {tabela}")
     db.executemany(f"INSERT INTO {tabela} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", linhas)
     registrar("importar_tabela", f"{nome}: {len(linhas)} linhas", None, g.usuario["id"])
+    from datetime import date
+    definir_parametro("regras_atualizadas_em", date.today().isoformat(), db)
     extra = ""
     if nome == "lista_zero":
         r = radar_lista_zero(db, referencia(db))
@@ -159,6 +182,8 @@ def artigo(aid):
                           VALUES (?,?,?,?,?,?)""",
                        (campos["titulo"], campos["categoria"], campos["conteudo"], campos["fonte"] or None,
                         campos["fonte_url"] or None, campos["validado"]))
+        from datetime import date
+        definir_parametro("regras_atualizadas_em", date.today().isoformat(), db)
         if request.form.get("avisar"):
             for esc in db.execute("SELECT id FROM escritorios").fetchall():
                 criar_alerta(db, esc["id"], "regra", f"Novidade: {campos['titulo']}", campos["conteudo"][:400])

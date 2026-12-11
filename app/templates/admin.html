@@ -7,6 +7,20 @@
   <a class="botao" href="{{ url_for('admin.conhecimento') }}">Base de conhecimento do assistente</a>
   <a class="botao claro" href="{{ url_for('admin.chamados') }}">Chamados e métricas do assistente</a>
 </div>
+<h2 style="margin-top:.5rem">Indicadores do negócio</h2>
+<div class="grade">
+  <div class="cartao"><div class="numero verde">R$ {{ '{:,.0f}'.format(ind.receita_mensal).replace(',', '.') }}</div><div class="rotulo">receita mensal recorrente (pela tabela de planos)</div></div>
+  <div class="cartao"><div class="numero">{{ ind.pagantes }} / {{ ind.escritorios }}</div><div class="rotulo">escritórios pagantes / total</div></div>
+  <div class="cartao"><div class="numero">{{ ind.ativos_30 }}</div><div class="rotulo">escritórios que enviaram notas em 30 dias</div></div>
+  <div class="cartao"><div class="numero">{{ ind.notas_30|inteiro }}</div><div class="rotulo">notas auditadas em 30 dias</div></div>
+  <div class="cartao"><div class="numero">{{ ind.empresas|inteiro }}</div><div class="rotulo">empresas atendidas</div></div>
+  <div class="cartao"><div class="numero">{{ ind.saude_media if ind.saude_media is not none else '-' }}</div><div class="rotulo">saúde fiscal média da base</div></div>
+  <div class="cartao"><div class="numero">{{ ind.conversas_30 }}</div><div class="rotulo">conversas com o assistente em 30 dias</div></div>
+  <a class="cartao" href="{{ url_for('admin.chamados') }}" style="color:inherit;text-decoration:none"><div class="numero {{ 'vermelho' if ind.abertos }}">{{ ind.abertos }}</div><div class="rotulo">chamados abertos ›</div></a>
+</div>
+<p class="suave pequeno">Por plano: {% for p, n in ind.por_plano.items() %}{{ planos[p].nome if p in planos else p }}: {{ n }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+
+<h2>Tabelas de regras</h2>
 <div class="grade">
   {% for k, (t, cols, titulo) in tabelas.items() %}
   <a class="cartao" href="{{ url_for('admin.ver_tabela', nome=k) }}" style="color:inherit;text-decoration:none">

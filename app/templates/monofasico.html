@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Recuperação do monofásico · {{ e.razao_social }}{% endblock %}
 {% block conteudo %}
-<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> › <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<p class="pequeno">{% if not g.empresa_restrita %}<a href="{{ url_for('web.painel') }}">Painel</a> ›{% endif %} <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
 <h1>Recuperação do PIS/Cofins monofásico</h1>
 <p class="suave">Estimativa do PIS e da Cofins pagos a mais no DAS sobre medicamentos, perfumaria e higiene do regime monofásico. Use para abrir a conversa com o cliente; o valor final sai do PGDAS de cada mês.</p>
 {% if e.regime != 'simples' %}<div class="aviso info">Esta empresa não está cadastrada no Simples Nacional. A recuperação pelo PGDAS se aplica ao Simples; nos outros regimes o tratamento é diferente.</div>{% endif %}

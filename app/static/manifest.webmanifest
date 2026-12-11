@@ -1,0 +1,14 @@
+{
+  "name": "Zaltrix Fiscal",
+  "short_name": "Zaltrix Fiscal",
+  "description": "Auditoria de IBS e CBS das notas fiscais",
+  "start_url": "/painel",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#12355b",
+  "lang": "pt-BR",
+  "icons": [
+    {"src": "/static/icone-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icone-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

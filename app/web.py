@@ -1,7 +1,9 @@
 """Telas principais: painel, empresas, envio de notas, produtos e relatórios."""
 from __future__ import annotations
 
+import io
 import json
+import re
 import secrets
 from datetime import datetime
 
@@ -9,11 +11,12 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
                    url_for)
 from werkzeug.security import generate_password_hash
 
-from .auth import EMAIL_RE, dono_obrigatorio, login_obrigatorio, validar_senha
-from .db import get_db, referencia, registrar
-from .fiscal.auditor import REGRAS
+from .auth import EMAIL_RE, dono_obrigatorio, equipe_obrigatoria, login_obrigatorio, validar_senha
+from . import saude
+from .db import get_db, parametro, referencia, registrar
+from .fiscal.auditor import FUNDAMENTO, REGRAS
 from .fiscal.simulador import Premissas, simular
-from .relatorios import excel_achados, excel_produtos, pdf_empresa
+from .relatorios import csv_correcao, excel_achados, excel_produtos, pdf_empresa
 from .servicos import ErroEnvio, processar_envio, reauditar_empresa, so_digitos
 
 bp = Blueprint("web", __name__)
@@ -23,7 +26,7 @@ POR_PAGINA = 50
 def _empresa(eid: int):
     e = get_db().execute("SELECT * FROM empresas WHERE id=? AND escritorio_id=?",
                          (eid, g.escritorio["id"])).fetchone()
-    if e is None:
+    if e is None or (g.get("empresa_restrita") and e["id"] != g.empresa_restrita):
         abort(404, "Empresa não encontrada.")
     return e
 
@@ -44,6 +47,8 @@ def inicio():
 @bp.get("/painel")
 @login_obrigatorio
 def painel():
+    if g.empresa_restrita:
+        return redirect(url_for("web.empresa", eid=g.empresa_restrita))
     db = get_db()
     esc = g.escritorio["id"]
     empresas = db.execute("""
@@ -61,12 +66,18 @@ def painel():
     }
     lotes = db.execute("""SELECT l.*, e.razao_social FROM lotes l LEFT JOIN empresas e ON e.id=l.empresa_id
                           WHERE l.escritorio_id=? ORDER BY l.id DESC LIMIT 5""", (esc,)).fetchall()
-    return render_template("painel.html", empresas=empresas, tot=tot, lotes=lotes)
+    notas_saude = saude.lista_por_empresa(db, [e["id"] for e in empresas])
+    validas = [v["nota"] for v in notas_saude.values() if v["nota"] is not None]
+    tot["saude"] = round(sum(validas) / len(validas)) if validas else None
+    from .automacoes import dias_sem_envio
+    dias = {e["id"]: dias_sem_envio(e["ultima"]) for e in empresas}
+    return render_template("painel.html", empresas=empresas, tot=tot, lotes=lotes, saude=notas_saude,
+                           dias=dias, faixa=saude.faixa)
 
 
 # ---------------------------------------------------------------- empresas
 @bp.route("/empresas/nova", methods=["GET", "POST"])
-@login_obrigatorio
+@equipe_obrigatoria
 def empresa_nova():
     d = {k: request.form.get(k, "").strip() for k in ("cnpj", "razao_social", "regime", "uf", "segmento")}
     if request.method == "POST":
@@ -97,7 +108,7 @@ def empresa_nova():
 
 
 @bp.route("/empresas/<int:eid>/editar", methods=["GET", "POST"])
-@login_obrigatorio
+@equipe_obrigatoria
 def empresa_editar(eid):
     e = _empresa(eid)
     if request.method == "POST":
@@ -158,7 +169,12 @@ def empresa(eid):
                         GROUP BY a.regra ORDER BY notas DESC LIMIT 6""", (eid,)).fetchall()
     prod = db.execute("""SELECT COUNT(*) t, COALESCE(SUM(status='aprovado'),0) ap FROM produtos WHERE empresa_id=?""",
                       (eid,)).fetchone()
+    s_atual = saude.da_empresa(db, eid)
+    hist = saude.historico(db, eid)
+    media = saude.media_segmento(db, e["segmento"])
+    from .automacoes import mensagem_pedir_xml
     return render_template("empresa.html", e=e, notas=notas, resumo=resumo, top=top, regras=REGRAS, prod=prod,
+                           saude=s_atual, historico=hist, media=media, msg_xml=mensagem_pedir_xml(e, resumo),
                            total=total, pagina=pagina, paginas=max((total + POR_PAGINA - 1) // POR_PAGINA, 1),
                            status=status, tipo=tipo, busca=busca)
 
@@ -168,8 +184,8 @@ def empresa(eid):
 @login_obrigatorio
 def enviar():
     db = get_db()
-    empresas = db.execute("SELECT id, razao_social, cnpj FROM empresas WHERE escritorio_id=? ORDER BY razao_social",
-                          (g.escritorio["id"],)).fetchall()
+    empresas = db.execute("SELECT id, razao_social, cnpj FROM empresas WHERE escritorio_id=? AND (? IS NULL OR id=?) "
+                          "ORDER BY razao_social", (g.escritorio["id"], g.empresa_restrita, g.empresa_restrita)).fetchall()
     if request.method == "POST":
         arquivos = [f for f in request.files.getlist("arquivos") if f and f.filename]
         if not arquivos:
@@ -177,6 +193,8 @@ def enviar():
             return render_template("enviar.html", empresas=empresas), 400
         eid = request.form.get("empresa_id") or None
         eid = int(eid) if eid and eid.isdigit() else None
+        if g.empresa_restrita:
+            eid = g.empresa_restrita
         ref = referencia()
         ultimo = None
         try:
@@ -190,7 +208,8 @@ def enviar():
         if len(arquivos) > 1:
             flash(f"{len(arquivos)} arquivos processados. Abaixo, o resultado do último.", "ok")
         return redirect(url_for("web.lote", lid=ultimo.lote_id))
-    return render_template("enviar.html", empresas=empresas, selecionada=request.args.get("empresa", ""))
+    selecionada = str(g.empresa_restrita) if g.empresa_restrita else request.args.get("empresa", "")
+    return render_template("enviar.html", empresas=empresas, selecionada=selecionada)
 
 
 @bp.get("/lotes/<int:lid>")
@@ -199,7 +218,7 @@ def lote(lid):
     db = get_db()
     l = db.execute("""SELECT l.*, e.razao_social FROM lotes l LEFT JOIN empresas e ON e.id=l.empresa_id
                       WHERE l.id=? AND l.escritorio_id=?""", (lid, g.escritorio["id"])).fetchone()
-    if l is None:
+    if l is None or (g.empresa_restrita and l["empresa_id"] != g.empresa_restrita):
         abort(404)
     empresas = db.execute("""SELECT e.id, e.razao_social, e.cnpj, COUNT(n.id) notas,
                              COALESCE(SUM(n.status='critico'),0) cr, COALESCE(SUM(n.status='atencao'),0) at
@@ -227,7 +246,8 @@ def nota(nid):
     for a in achados:
         por_item.setdefault(a["n_item"], []).append(a)
     e = _empresa(n["empresa_id"])
-    return render_template("nota.html", n=n, itens=itens, achados=achados, por_item=por_item, e=e, regras=REGRAS)
+    return render_template("nota.html", n=n, itens=itens, achados=achados, por_item=por_item, e=e, regras=REGRAS,
+                           fundamentos=FUNDAMENTO, atualizado=parametro("regras_atualizadas_em"))
 
 
 # ---------------------------------------------------------------- produtos
@@ -258,7 +278,7 @@ def produtos(eid):
 
 
 @bp.post("/empresas/<int:eid>/produtos/aprovar")
-@login_obrigatorio
+@equipe_obrigatoria
 def produtos_aprovar(eid):
     _empresa(eid)
     db = get_db()
@@ -306,6 +326,14 @@ def produtos_xlsx(eid):
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
+@bp.get("/empresas/<int:eid>/correcao.csv")
+@login_obrigatorio
+def correcao_csv(eid):
+    e = _empresa(eid)
+    todos = request.args.get("todos") == "1"
+    return _arquivo(f"correcao_cadastro_{e['cnpj']}.csv", csv_correcao(get_db(), eid, not todos), "text/csv")
+
+
 @bp.get("/empresas/<int:eid>/erros.xlsx")
 @login_obrigatorio
 def erros_xlsx(eid):
@@ -338,7 +366,7 @@ def simulador():
 
 # ---------------------------------------------------------------- equipe
 @bp.route("/equipe", methods=["GET", "POST"])
-@login_obrigatorio
+@equipe_obrigatoria
 def equipe():
     db = get_db()
     if request.method == "POST":
@@ -356,6 +384,9 @@ def equipe():
             else:
                 db.execute("UPDATE escritorios SET webhook_url=? WHERE id=?", (url or None, g.escritorio["id"]))
                 flash("Webhook salvo." if url else "Webhook removido.", "ok")
+        elif acao == "marca":
+            erro = _salvar_marca(db)
+            flash(erro or "Marca atualizada. Ela aparece nas telas e nos relatórios em PDF.", "erro" if erro else "ok")
         elif acao == "remover":
             uid = int(request.form.get("usuario_id", 0))
             if uid == g.usuario["id"]:
@@ -371,15 +402,71 @@ def equipe():
             erro = erro or validar_senha(senha)
             if not erro and db.execute("SELECT 1 FROM usuarios WHERE email=?", (email,)).fetchone():
                 erro = "Este e-mail já está em uso."
+            papel = request.form.get("papel")
+            empresa_cliente = None
+            if papel == "cliente":
+                eid_c = request.form.get("empresa_id", "")
+                emp = db.execute("SELECT id FROM empresas WHERE id=? AND escritorio_id=?",
+                                 (eid_c if eid_c.isdigit() else 0, g.escritorio["id"])).fetchone()
+                if emp is None:
+                    erro = erro or "Escolha a empresa que o cliente vai acessar."
+                else:
+                    empresa_cliente = emp["id"]
             if erro:
                 flash(erro, "erro")
             else:
-                db.execute("INSERT INTO usuarios (escritorio_id, nome, email, senha_hash, papel) VALUES (?,?,?,?,?)",
+                db.execute("INSERT INTO usuarios (escritorio_id, nome, email, senha_hash, papel, empresa_id) VALUES (?,?,?,?,?,?)",
                            (g.escritorio["id"], nome, email, generate_password_hash(senha),
-                            "dono" if request.form.get("papel") == "dono" else "membro"))
-                flash(f"{nome} foi adicionado. Envie a senha para a pessoa por um canal seguro.", "ok")
+                            "dono" if papel == "dono" else "cliente" if papel == "cliente" else "membro", empresa_cliente))
+                flash(f"{nome} foi adicionado. Envie o endereço do sistema, o e-mail e a senha por um canal seguro.", "ok")
         db.commit()
         return redirect(url_for("web.equipe"))
-    membros = db.execute("SELECT * FROM usuarios WHERE escritorio_id=? ORDER BY nome", (g.escritorio["id"],)).fetchall()
+    membros = db.execute("""SELECT u.*, e.razao_social empresa_nome FROM usuarios u LEFT JOIN empresas e ON e.id=u.empresa_id
+                            WHERE u.escritorio_id=? ORDER BY u.empresa_id IS NOT NULL, u.nome""",
+                         (g.escritorio["id"],)).fetchall()
     uso = db.execute("SELECT COUNT(*) FROM empresas WHERE escritorio_id=?", (g.escritorio["id"],)).fetchone()[0]
-    return render_template("equipe.html", membros=membros, uso=uso)
+    empresas = db.execute("SELECT id, razao_social FROM empresas WHERE escritorio_id=? ORDER BY razao_social",
+                          (g.escritorio["id"],)).fetchall()
+    return render_template("equipe.html", membros=membros, uso=uso, empresas=empresas)
+
+
+# ---------------------------------------------------------------- marca branca
+COR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _salvar_marca(db) -> str | None:
+    nome = request.form.get("nome_exibicao", "").strip()[:60] or None
+    cor = request.form.get("cor", "").strip() or None
+    if cor and not COR_RE.match(cor):
+        return "Cor inválida. Use o formato #1F4E79."
+    logo, tipo = g.escritorio["logo"], g.escritorio["logo_tipo"]
+    if request.form.get("remover_logo"):
+        logo, tipo = None, None
+    f = request.files.get("logo")
+    if f and f.filename:
+        dados = f.read()
+        if len(dados) > 1024 * 1024:
+            return "O logo precisa ter menos de 1 MB."
+        try:
+            from PIL import Image
+            img = Image.open(io.BytesIO(dados))
+            img.load()
+            img = img.convert("RGBA")
+            img.thumbnail((480, 160))
+            saida = io.BytesIO()
+            img.save(saida, "PNG")
+            logo, tipo = saida.getvalue(), "image/png"
+        except Exception:
+            return "Não consegui ler a imagem. Envie um arquivo PNG ou JPG."
+    db.execute("UPDATE escritorios SET nome_exibicao=?, cor=?, logo=?, logo_tipo=? WHERE id=?",
+               (nome, cor, logo, tipo, g.escritorio["id"]))
+    return None
+
+
+@bp.get("/marca/logo")
+@login_obrigatorio
+def marca_logo():
+    if not g.escritorio["logo"]:
+        abort(404)
+    return Response(g.escritorio["logo"], mimetype=g.escritorio["logo_tipo"] or "image/png",
+                    headers={"Cache-Control": "private, max-age=300"})

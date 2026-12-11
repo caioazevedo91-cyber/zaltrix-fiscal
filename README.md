@@ -1,4 +1,4 @@
-# Zaltrix Fiscal 2.0
+# Zaltrix Fiscal 2.1
 
 Sistema online (SaaS) que audita o IBS e a CBS das notas fiscais (NF-e e NFC-e) para escritórios de contabilidade, farmácias e lojas, com assistente de IA para suporte automático.
 
@@ -14,6 +14,14 @@ Sistema online (SaaS) que audita o IBS e a CBS das notas fiscais (NF-e e NFC-e) 
 | Alertas e resumo mensal | Central de alertas, resumo do mês pronto para WhatsApp e webhook para o CRM |
 | Assistente de IA | Chat em todas as telas que consulta os dados do escritório e a base de conhecimento, explica erros, estima valores e abre chamado quando não resolve (docs/ASSISTENTE.md) |
 | Base de conhecimento | Artigos de ajuda e legislação com fonte e validação, editados pela Administração |
+| Saúde fiscal | Nota de 0 a 100 por empresa, histórico mês a mês e comparação anônima com o mesmo segmento |
+| Fundamento de cada erro | Cada erro mostra a base legal ou técnica e a data da última atualização das regras |
+| Portal do cliente | O escritório cria acesso para o cliente, que vê só a própria empresa (inclusive no assistente) |
+| Marca do escritório | Logo, cor e nome do escritório nas telas e no PDF |
+| Automações | Pedir XML ao cliente e cobrar fornecedor com mensagem pronta no WhatsApp ou e-mail; aviso de empresas sem notas há mais de 35 dias |
+| Correção para o ERP | CSV com a classificação aprovada de cada produto, pronto para importar |
+| Indicadores do negócio | Receita recorrente, clientes ativos, notas, saúde média e chamados na Administração |
+| App no celular | Pode ser instalado na tela inicial do celular pelo navegador ("Adicionar à tela inicial") |
 | Classificador | Sugere o CST e o cClassTrib de cada produto pelo NCM; com a chave de IA ligada, classifica também os produtos sem regra |
 | Aprovação de produtos | O contador aprova a classificação; a partir daí, toda nota que sair diferente é marcada como erro |
 | Painel multiclientes | Todas as empresas do escritório numa tela, com situação, erros mais frequentes e filtros |
@@ -73,7 +81,7 @@ Detalhes de cada regra em `docs/REGRAS.md`.
 ## Para o desenvolvedor
 
 - Python 3.12+, Flask, SQLite (WAL), lxml, ReportLab, openpyxl. Sem framework de front-end.
-- Testes: `python -m pytest` (35 testes: motor fiscal, farmácia, radar, telas, isolamento entre escritórios, API, administração, assistente com IA simulada e migração de banco).
+- Testes: `python -m pytest` (41 testes, incluindo portal do cliente e marca; motor fiscal, farmácia, radar, telas, isolamento entre escritórios, API, administração, assistente com IA simulada e migração de banco).
 - Estrutura:
   - `app/fiscal/` motor fiscal independente da web (leitor de XML, auditor, classificador, simulador, gerador de exemplos)
   - `app/data/` tabelas de referência iniciais em CSV

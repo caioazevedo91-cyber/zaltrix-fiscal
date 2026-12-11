@@ -44,6 +44,11 @@ MIGRACOES = [
     ("produtos", "ean", "TEXT"),
     ("produtos", "lista_zero", "INTEGER NOT NULL DEFAULT 0"),
     ("produtos", "monofasico", "INTEGER NOT NULL DEFAULT 0"),
+    ("escritorios", "nome_exibicao", "TEXT"),
+    ("escritorios", "cor", "TEXT"),
+    ("escritorios", "logo", "BLOB"),
+    ("escritorios", "logo_tipo", "TEXT"),
+    ("usuarios", "empresa_id", "INTEGER REFERENCES empresas(id) ON DELETE CASCADE"),
 ]
 
 
@@ -66,6 +71,7 @@ def inicializar(caminho: str):
         carregar_tabelas_farmacia(con)
     from .conhecimento import carregar_artigos_padrao
     carregar_artigos_padrao(con)
+    con.execute("INSERT OR IGNORE INTO parametros (chave, valor) VALUES ('regras_atualizadas_em', date('now'))")
     con.commit()
     con.close()
 
@@ -126,3 +132,15 @@ def registrar(acao: str, detalhe: str = "", escritorio_id=None, usuario_id=None)
     db = get_db()
     db.execute("INSERT INTO auditoria_log (escritorio_id, usuario_id, acao, detalhe) VALUES (?,?,?,?)",
                (escritorio_id, usuario_id, acao, detalhe[:500]))
+
+
+def parametro(chave: str, padrao=None, con=None):
+    con = con or get_db()
+    r = con.execute("SELECT valor FROM parametros WHERE chave=?", (chave,)).fetchone()
+    return r["valor"] if r else padrao
+
+
+def definir_parametro(chave: str, valor: str, con=None):
+    con = con or get_db()
+    con.execute("INSERT INTO parametros (chave, valor) VALUES (?,?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor",
+                (chave, valor))

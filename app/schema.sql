@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS escritorios (
     limite_cnpjs INTEGER NOT NULL DEFAULT 3,
     api_token TEXT UNIQUE,
     webhook_url TEXT,
+    nome_exibicao TEXT,                         -- marca branca
+    cor TEXT,
+    logo BLOB,
+    logo_tipo TEXT,
     criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -20,6 +24,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     senha_hash TEXT NOT NULL,
     papel TEXT NOT NULL DEFAULT 'membro',      -- dono, membro
     superadmin INTEGER NOT NULL DEFAULT 0,     -- equipe da plataforma
+    empresa_id INTEGER REFERENCES empresas(id) ON DELETE CASCADE,  -- preenchido = cliente que vê só essa empresa
     criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -213,3 +218,6 @@ CREATE TABLE IF NOT EXISTS chamados (
     criado_em TEXT NOT NULL DEFAULT (datetime('now')),
     atualizado_em TEXT
 );
+
+-- Parâmetros da plataforma (ex.: data da última atualização das regras)
+CREATE TABLE IF NOT EXISTS parametros (chave TEXT PRIMARY KEY, valor TEXT);

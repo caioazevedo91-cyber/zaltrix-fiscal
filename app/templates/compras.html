@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Créditos nas compras · {{ e.razao_social }}{% endblock %}
 {% block conteudo %}
-<p class="pequeno"><a href="{{ url_for('web.painel') }}">Painel</a> › <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<p class="pequeno">{% if not g.empresa_restrita %}<a href="{{ url_for('web.painel') }}">Painel</a> ›{% endif %} <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
 <h1>Créditos nas compras</h1>
 <p class="suave">IBS e CBS destacados nas notas dos fornecedores e as notas com erro, que podem fazer a empresa perder o crédito.</p>
 {% if not r.tot.notas %}
@@ -19,9 +19,14 @@
   <tbody>{% for f in r.fornecedores %}
     <tr><td><b>{{ f.emit_nome }}</b><br><span class="suave pequeno">{{ f.emit_cnpj|cnpj }}</span></td>
       <td class="num">{{ f.notas }}</td><td class="num">{{ f.valor|brl }}</td><td class="num">{{ f.credito|brl }}</td>
-      <td>{% if f.criticas %}<span class="selo critico">{{ f.criticas }} com erro</span>{% else %}<span class="selo ok">ok</span>{% endif %}</td></tr>
+      <td>{% if f.criticas %}<span class="selo critico">{{ f.criticas }} com erro</span>
+        {% set m = mensagens.get(f.emit_cnpj) %}
+        {% if m %}<div class="acoes" style="margin-top:.4rem">
+          <a class="botao claro mini" href="{{ m.whatsapp }}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>
+          <a class="botao claro mini" href="{{ m.email }}">Cobrar por e-mail</a></div>{% endif %}
+        {% else %}<span class="selo ok">ok</span>{% endif %}</td></tr>
   {% endfor %}</tbody>
 </table></div>
-<p class="suave pequeno" style="margin-top:.8rem">Cobre do fornecedor a carta de correção ou a nota complementar das notas com erro. Para ver cada uma, filtre por "Entrada" e "Crítico" na página da empresa.</p>
+<p class="suave pequeno" style="margin-top:.8rem">Os botões "Cobrar" abrem o WhatsApp ou o e-mail com a mensagem pronta, listando as notas e os erros. Cobre do fornecedor a carta de correção ou a nota complementar das notas com erro. Para ver cada uma, filtre por "Entrada" e "Crítico" na página da empresa.</p>
 {% endif %}
 {% endblock %}

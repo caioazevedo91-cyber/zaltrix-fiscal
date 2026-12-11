@@ -43,8 +43,12 @@ def enviar_webhook(url: str, dados: dict, em_segundo_plano: bool = True):
         _enviar()
 
 
-def nao_lidos(db, escritorio_id: int) -> int:
-    return db.execute("SELECT COUNT(*) FROM alertas WHERE escritorio_id=? AND lido=0", (escritorio_id,)).fetchone()[0]
+FILTRO_CLIENTE = "(? IS NULL OR empresa_id=? OR (empresa_id IS NULL AND tipo='regra'))"
+
+
+def nao_lidos(db, escritorio_id: int, empresa_restrita: int | None = None) -> int:
+    return db.execute(f"SELECT COUNT(*) FROM alertas WHERE escritorio_id=? AND lido=0 AND {FILTRO_CLIENTE}",
+                      (escritorio_id, empresa_restrita, empresa_restrita)).fetchone()[0]
 
 
 def resumo_mensal(db, escritorio_id: int, mes: str | None = None) -> dict:

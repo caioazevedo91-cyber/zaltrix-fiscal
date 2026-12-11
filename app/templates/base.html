@@ -5,21 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}{{ nome_produto }}{% endblock %} · {{ nome_produto }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icone-192.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icone-192.png') }}">
+  <meta name="theme-color" content="{{ (escritorio.cor if escritorio and escritorio.cor) or '#12355b' }}">
+  {% if escritorio and escritorio.cor %}<style>:root { --azul: {{ escritorio.cor }}; --azul-2: {{ escritorio.cor }}; }</style>{% endif %}
 </head>
 <body>
 {% if usuario %}
 <header class="topo">
   <div class="faixa">
-    <a class="marca" href="{{ url_for('web.painel') }}">Zaltrix <span>Fiscal</span></a>
+    <a class="marca" href="{{ url_for('web.painel') }}">
+      {% if escritorio.logo %}<img src="{{ url_for('web.marca_logo') }}" alt="" style="max-height:30px;vertical-align:middle;background:#fff;border-radius:4px;padding:2px">{% endif %}
+      {% if escritorio.nome_exibicao %}{{ escritorio.nome_exibicao }}{% elif not escritorio.logo %}Zaltrix <span>Fiscal</span>{% endif %}</a>
     <nav class="menu">
       {% set ep = request.endpoint or '' %}
-      <a href="{{ url_for('web.painel') }}" class="{{ 'ativo' if ep in ('web.painel','web.empresa','web.nota','web.produtos') }}">Painel</a>
+      <a href="{{ url_for('web.painel') }}" class="{{ 'ativo' if ep in ('web.painel','web.empresa','web.nota','web.produtos') }}">{{ 'Minha empresa' if g.empresa_restrita else 'Painel' }}</a>
       <a href="{{ url_for('web.enviar') }}" class="{{ 'ativo' if ep in ('web.enviar','web.lote') }}">Enviar notas</a>
       <a href="{{ url_for('sol.alertas') }}" class="{{ 'ativo' if ep == 'sol.alertas' }}">Alertas{% if alertas_nao_lidos %}<span class="contador">{{ alertas_nao_lidos }}</span>{% endif %}</a>
       <a href="{{ url_for('assistente.pagina') }}" class="{{ 'ativo' if ep.startswith('assistente.') }}">Assistente</a>
       <a href="{{ url_for('web.simulador') }}" class="{{ 'ativo' if ep == 'web.simulador' }}">Simulador</a>
-      <a href="{{ url_for('web.equipe') }}" class="{{ 'ativo' if ep == 'web.equipe' }}">Equipe e API</a>
-      {% if usuario.superadmin %}<a href="{{ url_for('admin.inicio') }}" class="{{ 'ativo' if ep.startswith('admin.') }}">Administração</a>{% endif %}
+      {% if not g.empresa_restrita %}<a href="{{ url_for('web.equipe') }}" class="{{ 'ativo' if ep == 'web.equipe' }}">Equipe e API</a>{% endif %}
+      {% if usuario.superadmin %}<a href="{{ url_for('admin.inicio') }}" class="{{ 'ativo' if ep.startswith('admin.') }}">Administração{% if chamados_abertos %}<span class="contador" title="Chamados abertos">{{ chamados_abertos }}</span>{% endif %}</a>{% endif %}
     </nav>
     <div class="conta">
       <span class="esconde-celular">{{ escritorio.nome }}</span>
@@ -41,6 +48,6 @@
 {% with classe='flutuante' %}{% include "_assistente.html" %}{% endwith %}
 {% endblock %}
 <script src="{{ url_for('static', filename='assistente.js') }}"></script>{% endif %}
-<footer>{{ nome_produto }} v{{ versao }} · As regras seguem a LC 214/2025 e as notas técnicas vigentes; confira sempre com o contador responsável.</footer>
+<footer>{% if escritorio and (escritorio.nome_exibicao or escritorio.logo) %}Tecnologia {{ nome_produto }} · {% endif %}{{ nome_produto }} v{{ versao }} · As regras seguem a LC 214/2025 e as notas técnicas vigentes; confira sempre com o contador responsável.</footer>
 </body>
 </html>

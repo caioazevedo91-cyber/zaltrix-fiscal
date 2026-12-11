@@ -38,6 +38,27 @@ REGRAS = {
     "R17": "Medicamento sem a redução de 60% (ou com redução indevida)",
 }
 
+# Base legal ou técnica de cada regra, mostrada junto do erro.
+FUNDAMENTO = {
+    "R01": "LC 214/2025 e leiaute da NF-e para a Reforma Tributária (grupo IBSCBS)",
+    "R02": "Tabela de CST do IBS/CBS (Portal da NF-e)",
+    "R03": "Tabela de Classificação Tributária do IBS/CBS (Portal da NF-e)",
+    "R04": "Tabela de Classificação Tributária: os 3 primeiros dígitos do cClassTrib são o CST",
+    "R05": "LC 214/2025, alíquotas do período de transição",
+    "R06": "LC 214/2025, alíquotas do período de transição",
+    "R07": "LC 214/2025, alíquotas do período de transição",
+    "R08": "LC 214/2025: valor = base de cálculo x alíquota (com a redução aplicável)",
+    "R09": "LC 214/2025: valor = base de cálculo x alíquota (com a redução aplicável)",
+    "R10": "LC 214/2025, base de cálculo do IBS e da CBS",
+    "R11": "Leiaute da NF-e: grupo de totais IBSCBSTot",
+    "R12": "Nomenclatura Comum do Mercosul (NCM com 8 dígitos)",
+    "R13": "Classificação aprovada pelo contador no cadastro do produto",
+    "R14": "Regra de classificação por NCM cadastrada no sistema",
+    "R15": "LC 214/2025, Imposto Seletivo (a partir de 2027)",
+    "R16": "LC 214/2025, art. 146 (alíquota zero de medicamentos)",
+    "R17": "LC 214/2025, art. 133 (redução de 60% para medicamentos)",
+}
+
 TOL_ITEM = Decimal("0.01")
 TOL_TOTAL = Decimal("0.05")
 

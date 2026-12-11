@@ -93,8 +93,8 @@ def _brl(v) -> str:
 
 
 def _achar_empresa(ctx: Contexto, pergunta: str):
-    rows = ctx.db.execute("SELECT id, razao_social, cnpj FROM empresas WHERE escritorio_id=?",
-                          (ctx.escritorio_id,)).fetchall()
+    rows = ctx.db.execute("SELECT id, razao_social, cnpj FROM empresas WHERE escritorio_id=? AND (? IS NULL OR id=?)",
+                          (ctx.escritorio_id, ctx.empresa_restrita, ctx.empresa_restrita)).fetchall()
     if len(rows) == 1:
         return rows[0]
     from ..fiscal.referencia import normalizar

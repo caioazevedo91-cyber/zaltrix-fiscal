@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "2.0.0"
+VERSAO = "2.1.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -59,7 +59,13 @@ def create_app(config: dict | None = None) -> Flask:
         if g.get("escritorio") is None:
             return 0
         from .alertas import nao_lidos
-        return nao_lidos(dbmod.get_db(), g.escritorio["id"])
+        return nao_lidos(dbmod.get_db(), g.escritorio["id"], g.get("empresa_restrita"))
+
+    def _chamados_abertos():
+        u = g.get("usuario")
+        if not u or not u["superadmin"]:
+            return 0
+        return dbmod.get_db().execute("SELECT COUNT(*) FROM chamados WHERE status='aberto'").fetchone()[0]
 
     @app.context_processor
     def contexto():
@@ -72,6 +78,7 @@ def create_app(config: dict | None = None) -> Flask:
             "nome_produto": app.config["NOME_PRODUTO"],
             "versao": VERSAO,
             "alertas_nao_lidos": _nao_lidos(),
+            "chamados_abertos": _chamados_abertos(),
         }
 
     from .filtros import registrar_filtros

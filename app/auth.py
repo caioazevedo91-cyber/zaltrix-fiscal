@@ -19,7 +19,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def carregar_usuario():
-    g.usuario = g.escritorio = None
+    g.usuario = g.escritorio = g.empresa_restrita = None
     uid = session.get("uid")
     if uid:
         db = get_db()
@@ -29,6 +29,7 @@ def carregar_usuario():
             return
         g.usuario = u
         g.escritorio = db.execute("SELECT * FROM escritorios WHERE id=?", (u["escritorio_id"],)).fetchone()
+        g.empresa_restrita = u["empresa_id"]  # usuário cliente: vê só a própria empresa
 
 
 def login_obrigatorio(f):
@@ -36,6 +37,17 @@ def login_obrigatorio(f):
     def wrap(*a, **kw):
         if g.get("usuario") is None:
             return redirect(url_for("auth.entrar", proximo=request.path))
+        return f(*a, **kw)
+    return wrap
+
+
+def equipe_obrigatoria(f):
+    """Bloqueia usuários do tipo cliente (portal do cliente)."""
+    @wraps(f)
+    @login_obrigatorio
+    def wrap(*a, **kw):
+        if g.empresa_restrita:
+            abort(403, "Esta área é da equipe do escritório.")
         return f(*a, **kw)
     return wrap
 
