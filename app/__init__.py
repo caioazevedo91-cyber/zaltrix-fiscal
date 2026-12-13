@@ -134,6 +134,10 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.get("/saude")
     def saude():
-        return {"status": "ok", "versao": VERSAO}
+        from .db import parametro
+        return {"status": "ok", "versao": VERSAO,
+                "sincronizacao": {"em": parametro("sincronizacao_em"), "status": parametro("sincronizacao_status"),
+                                  "regras_atualizadas_em": parametro("regras_atualizadas_em"),
+                                  "calculadora": parametro("calculadora_versao")}}
 
     return app
