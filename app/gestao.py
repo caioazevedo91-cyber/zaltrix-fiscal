@@ -239,13 +239,42 @@ def oportunidades():
 
 # ------------------------------------------------------------- ferramentas
 ABAS = [("sped", "Simulação pelo SPED"), ("preco", "Precificação"), ("simples", "Simples: dentro ou fora do DAS"),
-        ("split", "Split payment e caixa"), ("nichos", "Nichos e soluções")]
+        ("split", "Split payment e caixa")]
+
+
+# ------------------------------------------------------------- nichos (página de apresentação)
+@bp.get("/nichos")
+def nichos():
+    """O que o Zaltrix faz em cada tipo de empresa. Aberta também sem login, para apresentar a contadores."""
+    lista = nx.lista()
+    n = nx.nicho(request.args.get("n") or lista[0]["id"])
+    cfg = nx.config(g.escritorio) if g.get("escritorio") is not None else dict(nx.CONFIG_PADRAO)
+    tipicos = {}
+    for x in lista:
+        s = nx.simulacao({"nicho": x["id"], "faturamento": 100000}, cfg)
+        tipicos[x["id"]] = s
+    carteira, contagem = [], {}
+    if g.get("escritorio") is not None and not g.get("empresa_restrita"):
+        for e in get_db().execute("SELECT * FROM empresas WHERE escritorio_id=? ORDER BY razao_social", (g.escritorio["id"],)):
+            nid = nx.nicho_padrao(e)
+            contagem[nid] = contagem.get(nid, 0) + 1
+            if nid == n["id"]:
+                carteira.append(e)
+    mods = nx.modulos()
+    pitch = (f"Olá! A reforma tributária muda o imposto de {n['nome'].lower()}: {n['tratamento'].lower()}. "
+             f"{n['dores'][0]} e {n['dores'][1].lower()} são os pontos que mais preocupam. "
+             f"O Zaltrix resolve com {', '.join(mods[k]['nome'] for k in n['solucoes'][:3])}, "
+             "e mostra quanto o imposto muda até 2033. Posso te mostrar em 10 minutos?")
+    return render_template("nichos.html", lista=lista, n=n, modulos=mods, tipico=tipicos[n["id"]], tipicos=tipicos,
+                           carteira=carteira, contagem=contagem, pitch=pitch, pitch_wa=link_whatsapp(pitch))
 
 
 @bp.route("/ferramentas", methods=["GET", "POST"])
 @equipe_obrigatoria
 def ferramentas():
     aba = request.values.get("aba", "sped")
+    if aba == "nichos":
+        return redirect(url_for("gestao.nichos"))
     if aba not in dict(ABAS):
         aba = "sped"
     cfg = _cfg()

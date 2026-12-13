@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block titulo %}Soluções por nicho{% endblock %}
+{% block conteudo %}
+{% if not usuario %}<p><a class="marca" style="color:var(--azul)" href="{{ url_for('web.inicio') }}">Zaltrix <span style="color:var(--verde)">Fiscal</span></a></p>{% endif %}
+<div class="cabecalho">
+  <div>
+    <h1>O que o Zaltrix faz em cada empresa</h1>
+    <p class="suave">{{ lista|length }} nichos, cada um com a regra da reforma, as dores do empresário, as soluções do sistema, as automações com IA e o checklist do contador.</p>
+  </div>
+  {% if not usuario %}<div class="acoes"><a class="botao" href="{{ url_for('auth.cadastrar') }}">Testar grátis</a></div>{% endif %}
+</div>
+
+<div class="mapa-nichos">
+  {% for x in lista %}
+  {% set t = tipicos[x.id] %}
+  <a href="?n={{ x.id }}#detalhe" class="nicho-card {{ 'ativo' if x.id == n.id }}">
+    <b>{{ x.nome }}</b>
+    <span class="selo info">{{ x.tratamento }}</span>
+    <span class="pequeno suave">{{ modulos[x.solucoes[0]].nome }} · {{ modulos[x.solucoes[1]].nome }} · {{ modulos[x.solucoes[2]].nome }}</span>
+    <span class="pequeno">2033: <b class="{{ 'vermelho-t' if t.diferenca > 0 else 'verde-t' }}">{{ '+' if t.diferenca > 0 else '−' }}{{ (t.diferenca|abs / 1000)|num(1) }} mil/mês</b> a cada R$ 100 mil{% if contagem.get(x.id) %} · {{ contagem[x.id] }} na carteira{% endif %}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<div id="detalhe" class="abas" style="margin-top:1.6rem">{% for x in lista %}<a href="?n={{ x.id }}#detalhe" class="{{ 'ativo' if x.id == n.id }}">{{ x.nome }}</a>{% endfor %}</div>
+
+<div class="grade">
+  <div class="cartao destaque" style="grid-column:span 2">
+    <div class="rotulo">{{ n.nome }} na reforma</div>
+    <div class="numero" style="font-size:1.35rem">{{ n.tratamento }}</div>
+    <div class="rotulo">{{ n.nota }}</div>
+  </div>
+  <div class="cartao">
+    <div class="numero">{{ tipico.hoje_pct|num(1) }}% → {{ tipico.final_pct|num(1) }}%</div>
+    <div class="rotulo">imposto sobre o consumo típico, hoje e em 2033 (estimativa)</div>
+  </div>
+  <div class="cartao">
+    <div class="numero {{ 'vermelho' if tipico.diferenca > 0 else 'verde' }}">{{ '+' if tipico.diferenca > 0 else '−' }}{{ tipico.diferenca|abs|brl }}</div>
+    <div class="rotulo">por mês para quem fatura R$ 100 mil</div>
+  </div>
+</div>
+
+<div class="colunas" style="margin-top:1rem">
+  <div class="cartao">
+    <h2 style="margin-top:0">Dores do empresário</h2>
+    <ul>{% for x in n.dores %}<li>{{ x }}</li>{% endfor %}</ul>
+    <h2>Automações com IA</h2>
+    <ul>{% for x in n.ia %}<li>{{ x }}</li>{% endfor %}</ul>
+    <h2>Checklist do contador</h2>
+    <ul>{% for x in n.checklist %}<li>{{ x }}</li>{% endfor %}</ul>
+  </div>
+  <div class="cartao">
+    <h2 style="margin-top:0">O que o Zaltrix faz por esta empresa</h2>
+    <div class="modulos">{% for k in n.solucoes %}<div class="modulo"><b>{{ modulos[k].nome }}</b>{{ modulos[k].descricao }}</div>{% endfor %}</div>
+    <h2>Como o contador usa no dia a dia</h2>
+    <ol class="pequeno">
+      <li>Recebe os XML e o SPED da empresa e envia ao sistema.</li>
+      <li>Resolve os erros apontados e aprova a classificação dos itens.</li>
+      <li>Usa a simulação e o diagnóstico para orientar o cliente.</li>
+      <li>Manda a mensagem pronta e a proposta de consultoria pelo WhatsApp.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="colunas" style="margin-top:1rem">
+  <div class="cartao">
+    <h2 style="margin-top:0">Mensagem de apresentação</h2>
+    <div class="texto-pronto">{{ pitch }}</div>
+    <p class="acoes" style="margin-top:.6rem"><a class="botao verde" href="{{ pitch_wa }}" target="_blank" rel="noopener">Enviar pelo WhatsApp</a></p>
+  </div>
+  {% if usuario and not g.empresa_restrita %}
+  <div class="cartao">
+    <h2 style="margin-top:0">Empresas da sua carteira neste nicho</h2>
+    {% for e in carteira %}<p><a href="{{ url_for('gestao.reforma', eid=e.id) }}"><b>{{ e.razao_social }}</b></a><br><span class="pequeno suave">{{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}</span></p>
+    {% else %}<p class="suave">Nenhuma empresa deste nicho ainda. Defina o nicho em <b>Reforma e diagnóstico</b> de cada empresa.</p>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+<p class="suave pequeno" style="margin-top:1rem">Resumos da LC 214/2025 e alterações para orientar o contador; cada regra deve ser validada pelo especialista. Estimativas com CBS e IBS de referência e valores típicos do nicho.</p>
+{% endblock %}

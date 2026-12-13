@@ -75,7 +75,7 @@ def test_reforma_tarefas_oportunidades(app):  # noqa: F811
 
     assert "Agenda" in c.get("/painel").get_data(as_text=True)
     assert c.get("/fornecedores").status_code == 200
-    for aba in ("sped", "preco", "simples", "split", "nichos"):
+    for aba in ("sped", "preco", "simples", "split"):
         assert c.get(f"/ferramentas?aba={aba}").status_code == 200
 
 
@@ -111,3 +111,15 @@ def test_copiloto_ferramentas(app):  # noqa: F811
     # usuário cliente (portal) não cria tarefa
     cliente = Contexto(db=con, escritorio_id=esc, usuario_id=None, conversa_id=None, empresa_restrita=eid)
     assert "erro" in executar(cliente, "criar_tarefa", {"empresa_id": eid, "titulo": "x"})
+
+
+def test_nichos_publico_e_carteira(app):  # noqa: F811
+    c = app.test_client()
+    pag = c.get("/nichos?n=bebidas").get_data(as_text=True)
+    assert "Adegas, bebidas e tabacarias" in pag and "Imposto Seletivo" in pag and "Supermercados" in pag
+    t = cadastrar(c)
+    eid = _envio(c, t)
+    c.post(f"/empresas/{eid}/reforma", data={"csrf": t, "acao": "dados", "nicho": "bebidas", "faturamento": "1000"})
+    pag = c.get("/nichos?n=bebidas").get_data(as_text=True)
+    assert "LOJA TESTE LTDA" in pag and "1 na carteira" in pag
+    assert c.get("/ferramentas?aba=nichos").status_code == 302

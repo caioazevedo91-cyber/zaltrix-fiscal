@@ -21,6 +21,7 @@
     <nav class="menu">
       {% set ep = request.endpoint or '' %}
       <a href="{{ url_for('web.painel') }}" class="{{ 'ativo' if ep in ('web.painel','web.empresa','web.nota','web.produtos') }}">{{ 'Minha empresa' if g.empresa_restrita else 'Painel' }}</a>
+      {% if not g.empresa_restrita %}<a href="{{ url_for('gestao.nichos') }}" class="{{ 'ativo' if ep == 'gestao.nichos' }}">Nichos</a>{% endif %}
       <a href="{{ url_for('web.enviar') }}" class="{{ 'ativo' if ep in ('web.enviar','web.lote') }}">Enviar notas</a>
       {% if not g.empresa_restrita %}<a href="{{ url_for('gestao.tarefas') }}" class="{{ 'ativo' if ep == 'gestao.tarefas' }}">Tarefas{% if tarefas_atrasadas %}<span class="contador">{{ tarefas_atrasadas }}</span>{% endif %}</a>
       <a href="{{ url_for('gestao.fornecedores') }}" class="{{ 'ativo' if ep == 'gestao.fornecedores' }}">Fornecedores</a>

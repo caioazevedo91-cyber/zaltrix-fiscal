@@ -178,3 +178,9 @@ footer { text-align: center; color: var(--suave); font-size: .8rem; padding: 2re
 .check { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; margin: .45rem 0; cursor: pointer; }
 .check input { margin-top: .25rem; width: 18px; height: 18px; flex: none; }
 details.cartao summary { cursor: pointer; font-weight: 600; }
+.mapa-nichos { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.nicho-card { display: flex; flex-direction: column; gap: .35rem; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); padding: .85rem .95rem; color: inherit; box-shadow: var(--sombra); text-decoration: none !important; }
+.nicho-card:hover { border-color: var(--azul-2); }
+.nicho-card.ativo { border: 2px solid var(--azul-2); }
+.nicho-card .selo { align-self: flex-start; white-space: normal; }
+.vermelho-t { color: var(--vermelho); } .verde-t { color: var(--verde); }
