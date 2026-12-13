@@ -1,10 +1,10 @@
 """Ferramentas do assistente: o que a IA pode consultar no sistema.
 
 Todas as consultas são filtradas pelo escritório de quem está conectado:
-a IA nunca vê dados de outro cliente e não executa SQL livre. A única
-ação que muda algo é abrir um chamado para o suporte humano; aprovar,
-excluir e alterar continuam sendo feitos pelo cliente nas telas, e a IA
-indica o link certo.
+a IA nunca vê dados de outro cliente e não executa SQL livre. As ações que
+mudam algo são abrir chamado e criar ou concluir tarefas da rotina do
+escritório; aprovar, excluir e alterar cadastros continuam sendo feitos nas
+telas, e a IA indica o link certo.
 """
 from __future__ import annotations
 
@@ -274,7 +274,95 @@ def abrir_chamado(ctx, a):
             "mensagem": "Chamado aberto. A equipe responde pela tela Chamados e o cliente recebe um alerta."}
 
 
+# ------------------------------------------------------------------ 3.0: copiloto com ações
+def _equipe(ctx):
+    if ctx.empresa_restrita:
+        raise ErroFerramenta("Esta função é da equipe do escritório.")
+
+
+def reforma_empresa(ctx, a):
+    from .. import nichos as nx
+    e = _empresa(ctx, a.get("empresa_id"))
+    esc = ctx.db.execute("SELECT * FROM escritorios WHERE id=?", (ctx.escritorio_id,)).fetchone()
+    cfg = nx.config(esc)
+    d = nx.dados_empresa(e)
+    n = nx.nicho(d["nicho"])
+    s = nx.simulacao(e, cfg)
+    pontos = nx.risco(ctx.db, e, cfg)
+    return {"empresa": e["razao_social"], "nicho": n["nome"], "tratamento_na_reforma": n["tratamento"], "resumo_nicho": n["nota"],
+            "risco_0_100": pontos, "nivel": nx.nivel(pontos)[0],
+            "simulacao": {"faturamento_mensal": d["faturamento"], "imposto_hoje_mes": round(s["hoje"], 2),
+                          "imposto_2033_mes": round(s["final"], 2), "diferenca_mes": round(s["diferenca"], 2)} if s["tem_dados"] else "sem faturamento cadastrado",
+            "diagnostico": [t for k, t, _ in nx.PERGUNTAS if d["diag"].get(k)],
+            "checklist_pendente": [x for i, x in enumerate(n["checklist"]) if not (d["checklist"][i] if i < len(d["checklist"]) else False)],
+            "servicos_indicados": nx.oportunidades(ctx.db, e, cfg), "link": f"/empresas/{e['id']}/reforma"}
+
+
+def listar_tarefas(ctx, a):
+    _equipe(ctx)
+    eid = _empresa(ctx, a["empresa_id"])["id"] if a.get("empresa_id") else None
+    rows = ctx.db.execute("""SELECT t.id, t.titulo, t.vencimento, t.feito, e.razao_social empresa, e.id empresa_id
+                             FROM tarefas t JOIN empresas e ON e.id=t.empresa_id
+                             WHERE t.escritorio_id=? AND (? IS NULL OR t.empresa_id=?) AND t.feito=?
+                             ORDER BY t.vencimento LIMIT ?""",
+                          (ctx.escritorio_id, eid, eid, 1 if a.get("concluidas") else 0, _lim(a.get("limite"), 30, 100))).fetchall()
+    return {"tarefas": [dict(r) for r in rows], "link": "/tarefas"}
+
+
+def criar_tarefa(ctx, a):
+    _equipe(ctx)
+    from ..gestao import criar_tarefa as criar
+    e = _empresa(ctx, a.get("empresa_id"))
+    titulo = str(a.get("titulo", "")).strip()[:200]
+    if not titulo:
+        raise ErroFerramenta("Informe o título da tarefa.")
+    dias = max(0, min(_lim(a.get("dias"), 3, 365) if a.get("dias") not in (None, 0, "0") else 0, 365))
+    tid = criar(ctx.db, ctx.escritorio_id, e["id"], titulo, dias, usuario_id=ctx.usuario_id)
+    ctx.db.commit()
+    return {"tarefa": tid, "empresa": e["razao_social"], "titulo": titulo, "prazo_dias": dias, "link": "/tarefas"}
+
+
+def concluir_tarefa(ctx, a):
+    _equipe(ctx)
+    try:
+        tid = int(a.get("tarefa_id"))
+    except (TypeError, ValueError):
+        raise ErroFerramenta("Informe tarefa_id (use listar_tarefas).")
+    r = ctx.db.execute("UPDATE tarefas SET feito=1, feito_em=datetime('now') WHERE id=? AND escritorio_id=?",
+                       (tid, ctx.escritorio_id))
+    ctx.db.commit()
+    if not r.rowcount:
+        raise ErroFerramenta("Tarefa não encontrada.")
+    return {"tarefa": tid, "status": "concluída"}
+
+
+def fornecedores_com_erro(ctx, a):
+    _equipe(ctx)
+    rows = ctx.db.execute("""SELECT n.emit_cnpj, MAX(n.emit_nome) nome, SUM(n.status='critico') notas_com_erro,
+                             SUM(CASE WHEN n.status='critico' THEN COALESCE(n.v_cbs,0)+COALESCE(n.v_ibs,0) ELSE 0 END) credito_em_risco,
+                             GROUP_CONCAT(DISTINCT e.razao_social) empresas
+                             FROM notas n JOIN empresas e ON e.id=n.empresa_id
+                             WHERE n.escritorio_id=? AND n.tipo='entrada' GROUP BY n.emit_cnpj
+                             HAVING notas_com_erro > 0 ORDER BY credito_em_risco DESC LIMIT 20""", (ctx.escritorio_id,)).fetchall()
+    return {"fornecedores": [dict(r) for r in rows], "link": "/fornecedores"}
+
+
+def oportunidades_consultoria(ctx, a):
+    _equipe(ctx)
+    from .. import nichos as nx
+    esc = ctx.db.execute("SELECT * FROM escritorios WHERE id=?", (ctx.escritorio_id,)).fetchone()
+    cfg = nx.config(esc)
+    out = []
+    for e in ctx.db.execute("SELECT * FROM empresas WHERE escritorio_id=?", (ctx.escritorio_id,)).fetchall():
+        s = nx.oportunidades(ctx.db, e, cfg)
+        if s:
+            out.append({"empresa_id": e["id"], "empresa": e["razao_social"], "servicos": s, "total": sum(x["valor"] for x in s)})
+    out.sort(key=lambda x: -x["total"])
+    return {"oportunidades": out[:30], "total_geral": sum(x["total"] for x in out), "link": "/oportunidades"}
+
+
 IMPLEMENTACOES = {f.__name__: f for f in (
+    reforma_empresa, listar_tarefas, criar_tarefa, concluir_tarefa, fornecedores_com_erro, oportunidades_consultoria,
     painel_escritorio, buscar_empresa, resumo_empresa, listar_notas, detalhar_nota, explicar_regra, buscar_produtos,
     sugerir_classificacao, consultar_base_conhecimento, estimar_recuperacao_monofasico, creditos_nas_compras,
     alertas_recentes, resumo_do_mes, simular_transicao, ultimos_envios, abrir_chamado)}
@@ -302,6 +390,12 @@ DEFINICOES = [
     {"name": "resumo_do_mes", "description": "Resumo do mês do escritório, pronto para enviar ao cliente.", "input_schema": _obj({"mes": {"type": "string", "description": "AAAA-MM"}})},
     {"name": "simular_transicao", "description": "Simula o imposto sobre consumo de 2026 a 2033.", "input_schema": _obj({"faturamento_mensal": {"type": "number"}, "compras_creditaveis_mensal": {"type": "number"}, "pis_cofins_pct": {"type": "number"}, "icms_iss_pct": {"type": "number"}, "cbs_ref_pct": {"type": "number"}, "ibs_ref_pct": {"type": "number"}, "reducao_media_pct": {"type": "number"}}, ["faturamento_mensal", "compras_creditaveis_mensal"])},
     {"name": "ultimos_envios", "description": "Últimos envios de notas, com arquivos que não puderam ser lidos.", "input_schema": _obj({})},
+    {"name": "reforma_empresa", "description": "Reforma de uma empresa pelo nicho: tratamento do setor, risco, simulação 2033, diagnóstico, checklist pendente e serviços de consultoria indicados.", "input_schema": _obj({"empresa_id": _ID}, ["empresa_id"])},
+    {"name": "listar_tarefas", "description": "Tarefas abertas (ou concluídas) do escritório, de todas as empresas ou de uma.", "input_schema": _obj({"empresa_id": _ID, "concluidas": {"type": "boolean"}, "limite": {"type": "integer"}})},
+    {"name": "criar_tarefa", "description": "Cria uma tarefa para uma empresa. Use quando o contador pedir para criar, agendar ou lembrar algo. Para várias empresas, chame uma vez por empresa.", "input_schema": _obj({"empresa_id": _ID, "titulo": {"type": "string"}, "dias": {"type": "integer", "description": "Prazo em dias a partir de hoje"}}, ["empresa_id", "titulo"])},
+    {"name": "concluir_tarefa", "description": "Marca uma tarefa como concluída.", "input_schema": _obj({"tarefa_id": {"type": "integer"}}, ["tarefa_id"])},
+    {"name": "fornecedores_com_erro", "description": "Fornecedores que mandaram notas de compra com erro de IBS/CBS para as empresas do escritório e o crédito em risco.", "input_schema": _obj({})},
+    {"name": "oportunidades_consultoria", "description": "Serviços de consultoria de reforma indicados para cada empresa, com o honorário sugerido.", "input_schema": _obj({})},
     {"name": "abrir_chamado", "description": "Abre chamado para o suporte humano. Use quando o cliente pedir uma pessoa, para cobrança/plano/exclusão de dados, ou quando não houver resposta segura nas ferramentas.", "input_schema": _obj({"assunto": {"type": "string"}, "descricao": {"type": "string", "description": "Resumo do problema e do que já foi tentado"}}, ["assunto", "descricao"])},
 ]
 

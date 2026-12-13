@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block titulo %}Ferramentas{% endblock %}
+{% block conteudo %}
+<h1>Ferramentas</h1>
+<p class="suave">Cálculos para a conversa do contador com o cliente.</p>
+<div class="abas">{% for k, nome in abas %}<a href="?aba={{ k }}" class="{{ 'ativo' if aba == k }}">{{ nome }}</a>{% endfor %}</div>
+
+{% if aba == 'sped' %}
+<div class="colunas">
+  <div class="cartao">
+    <h2 style="margin-top:0">Importar SPED</h2>
+    <p class="suave">Envie a EFD ICMS/IPI e a EFD Contribuições. O sistema lê vendas, compras, ICMS e PIS/Cofins e preenche a simulação até 2033 da empresa.</p>
+    <form method="post" enctype="multipart/form-data" class="envio">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="aba" value="sped">
+      <input type="file" name="arquivos" multiple accept=".txt,text/plain" required>
+      <button class="botao">Ler arquivos</button>
+    </form>
+    <form method="post" style="margin-top:.6rem"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="aba" value="sped"><input type="hidden" name="acao" value="exemplo"><button class="botao claro mini">Testar com SPED de exemplo</button></form>
+  </div>
+  <div class="cartao">
+    <h2 style="margin-top:0">Resultado</h2>
+    {% for x in resumos %}
+    <div style="border-bottom:1px solid var(--linha);padding:.6rem 0">
+      <b>{{ x.r.nome }}</b> <span class="suave pequeno">{{ x.r.cnpj|cnpj }} · {{ x.r.meses }} mês(es) · {{ x.r.tipos|map('replace','icms','EFD ICMS/IPI')|map('replace','contribuicoes','EFD Contribuições')|join(' + ') }}</span>
+      <div class="grade" style="margin:.6rem 0">
+        <div class="cartao"><div class="numero">{{ x.v.faturamento|brl }}</div><div class="rotulo">faturamento por mês</div></div>
+        <div class="cartao"><div class="numero">{{ x.v.compras_pct|num(1) if x.v.compras_pct is defined else '-' }}%</div><div class="rotulo">compras sobre vendas</div></div>
+        <div class="cartao"><div class="numero">{{ x.v.icms_iss_pct|num if x.v.icms_iss_pct is defined else '-' }}%</div><div class="rotulo">ICMS sobre vendas</div></div>
+        <div class="cartao"><div class="numero">{{ x.v.pis_cofins_pct|num if x.v.pis_cofins_pct is defined else '-' }}%</div><div class="rotulo">PIS/Cofins sobre vendas</div></div>
+      </div>
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="aba" value="sped"><input type="hidden" name="acao" value="aplicar">
+        <input type="hidden" name="cnpj" value="{{ x.r.cnpj }}"><input type="hidden" name="nome" value="{{ x.r.nome }}"><input type="hidden" name="uf" value="{{ x.r.uf }}">
+        {% if 'contribuicoes' in x.r.tipos %}<input type="hidden" name="tem_contrib" value="1">{% endif %}
+        {% for k, v in x.v.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <button class="botao">{{ 'Atualizar a simulação de ' ~ x.empresa.razao_social if x.empresa else 'Cadastrar a empresa com esses dados' }}</button>
+      </form>
+    </div>
+    {% else %}<p class="suave">Nenhum arquivo lido ainda.</p>{% endfor %}
+  </div>
+</div>
+
+{% elif aba == 'preco' %}
+<div class="colunas">
+  <form class="cartao" method="get"><input type="hidden" name="aba" value="preco">
+    <h2 style="margin-top:0">Preço de venda com o imposto novo</h2>
+    <div class="linha-form">
+      <div><label>Custo do produto (R$)</label><input type="number" step="0.01" name="custo" value="{{ p.custo }}"></div>
+      <div><label>Impostos sobre a venda hoje (%)</label><input type="number" step="0.1" name="imp" value="{{ p.imp }}"></div>
+      <div><label>Margem desejada (%)</label><input type="number" step="0.1" name="margem" value="{{ p.margem }}"></div>
+      <div><label>Redução da alíquota do item (%)</label><input type="number" step="1" name="reducao" value="{{ p.reducao }}"></div>
+      <div><label>Crédito de IBS/CBS na compra (% do custo)</label><input type="number" step="0.1" name="credito" value="{{ p.credito }}"></div>
+    </div>
+    <p style="margin-top:1rem"><button class="botao">Calcular</button></p>
+    <p class="suave pequeno">Hoje o imposto está dentro do preço; no modelo novo o IBS/CBS é calculado por fora e a compra gera crédito.</p>
+  </form>
+  <div class="cartao">
+    <div class="cartao destaque"><div class="rotulo">Preço final em 2033</div><div class="numero">{{ r.novo|brl }}</div><div class="rotulo">hoje {{ r.hoje|brl }} · {{ '+' if r.variacao >= 0 }}{{ r.variacao|num(1) }}%</div></div>
+    <table style="margin-top:.6rem"><tr><td>Preço sem imposto</td><td class="num">{{ r.liquido|brl }}</td></tr><tr><td>IBS/CBS destacado ({{ r.aliq|num(1) }}%)</td><td class="num">{{ r.imposto|brl }}</td></tr><tr><td>Margem mantida</td><td class="num">{{ p.margem|num(1) }}%</td></tr></table>
+  </div>
+</div>
+
+{% elif aba == 'simples' %}
+<div class="colunas">
+  <form class="cartao" method="get"><input type="hidden" name="aba" value="simples">
+    <h2 style="margin-top:0">IBS/CBS dentro ou fora do DAS</h2>
+    <div class="linha-form">
+      <div><label>Faturamento mensal (R$)</label><input type="number" step="100" name="fat" value="{{ p.fat }}"></div>
+      <div><label>Vendas para empresas do regime regular (%)</label><input type="number" step="1" name="pj" value="{{ p.pj }}"></div>
+      <div><label>Alíquota efetiva do Simples (%)</label><input type="number" step="0.1" name="aliq" value="{{ p.aliq }}"></div>
+      <div><label>Parte do DAS que vira IBS/CBS (%)</label><input type="number" step="1" name="parte" value="{{ p.parte }}"></div>
+      <div><label>Compras com crédito (% do faturamento)</label><input type="number" step="1" name="compras" value="{{ p.compras }}"></div>
+      <div><label>Redução da alíquota (%)</label><input type="number" step="1" name="reducao" value="{{ p.reducao }}"></div>
+    </div>
+    <p style="margin-top:1rem"><button class="botao">Calcular</button></p>
+    <p class="suave pequeno">A empresa do Simples pode recolher IBS/CBS por fora do DAS para o cliente empresa ter crédito cheio. Estimativa para orientar a decisão.</p>
+  </form>
+  <div class="cartao">
+    <div class="cartao destaque"><div class="rotulo">Indicação</div><div class="numero" style="font-size:1.4rem">{{ 'Avaliar recolher por fora' if r.vale_fora else 'Manter dentro do DAS' }}</div>
+      <div class="rotulo">Por fora custa {{ '+' if r.custo >= 0 }}{{ r.custo|brl }}/mês e entrega +{{ r.ganho|brl }}/mês de crédito aos clientes empresa</div></div>
+    <table style="margin-top:.6rem"><thead><tr><th></th><th class="num">Dentro do DAS</th><th class="num">Fora do DAS</th></tr></thead>
+      <tr><td>Imposto pago por mês</td><td class="num">{{ r.dentro|brl }}</td><td class="num">{{ r.fora|brl }}</td></tr>
+      <tr><td>Crédito que o cliente empresa recebe</td><td class="num">{{ r.cred_dentro|brl }}</td><td class="num">{{ r.cred_fora|brl }}</td></tr></table>
+  </div>
+</div>
+
+{% elif aba == 'split' %}
+<div class="colunas">
+  <form class="cartao" method="get"><input type="hidden" name="aba" value="split">
+    <h2 style="margin-top:0">Split payment no caixa</h2>
+    <div class="linha-form">
+      <div><label>Faturamento mensal (R$)</label><input type="number" step="1000" name="fat" value="{{ p.fat }}"></div>
+      <div><label>Recebido por cartão, PIX e boleto (%)</label><input type="number" step="1" name="el" value="{{ p.el }}"></div>
+      <div><label>IBS/CBS sobre as vendas (%)</label><input type="number" step="0.1" name="aliq" value="{{ p.aliq }}"></div>
+      <div><label>Dias que hoje o imposto fica no caixa</label><input type="number" step="1" name="dias" value="{{ p.dias }}"></div>
+    </div>
+    <p style="margin-top:1rem"><button class="botao">Calcular</button></p>
+  </form>
+  <div class="cartao">
+    <div class="cartao destaque"><div class="rotulo">Capital de giro que a empresa vai precisar</div><div class="numero">{{ r.capital|brl }}</div><div class="rotulo">uma vez, na entrada do split payment</div></div>
+    <p style="margin-top:.8rem">Imposto retido no pagamento por mês: <b>{{ r.retido|brl }}</b>. Hoje esse valor fica cerca de {{ p.dias|int }} dias no caixa antes de ir para o governo.</p>
+  </div>
+</div>
+
+{% else %}
+<div class="abas" style="border:0">{% for x in nichos %}<a href="?aba=nichos&n={{ x.id }}" class="{{ 'ativo' if x.id == n.id }}">{{ x.nome }}</a>{% endfor %}</div>
+<div class="colunas">
+  <div class="cartao">
+    <h2 style="margin-top:0">{{ n.nome }}</h2><span class="selo info">{{ n.tratamento }}</span>
+    <p>{{ n.nota }}</p>
+    <h3>Dores</h3><ul>{% for x in n.dores %}<li>{{ x }}</li>{% endfor %}</ul>
+    <h3>Checklist do contador</h3><ul>{% for x in n.checklist %}<li>{{ x }}</li>{% endfor %}</ul>
+  </div>
+  <div class="cartao">
+    <h2 style="margin-top:0">Soluções</h2>
+    <div class="modulos">{% for k in n.solucoes %}<div class="modulo"><b>{{ modulos[k].nome }}</b>{{ modulos[k].descricao }}</div>{% endfor %}</div>
+    <h3>Automações com IA</h3><ul>{% for x in n.ia %}<li>{{ x }}</li>{% endfor %}</ul>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -181,6 +181,9 @@ def processar_envio(db: sqlite3.Connection, ref: Referencia, escritorio_id: int,
                          f"Envio {nome_arquivo_curto(nome_original)}: {total} notas lidas, {criticas} com erro crítico "
                          f"e {atencao} com atenção.",
                          f"/lotes/{lote_id}", empresa_unica["id"] if empresa_unica else None)
+        from .gestao import tarefas_automaticas
+        ids = [c["id"] for c in cache_empresas.values()] + ([empresa_fixa["id"]] if empresa_fixa is not None else [])
+        tarefas_automaticas(db, escritorio_id, ids)
     db.commit()
     return ResultadoLote(lote_id, total, criticas, atencao, invalidos)
 

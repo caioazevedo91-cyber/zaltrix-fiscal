@@ -221,3 +221,18 @@ CREATE TABLE IF NOT EXISTS chamados (
 
 -- Parâmetros da plataforma (ex.: data da última atualização das regras)
 CREATE TABLE IF NOT EXISTS parametros (chave TEXT PRIMARY KEY, valor TEXT);
+
+-- Tarefas da rotina do escritório (criadas pelo contador, pelo sistema ou pelo copiloto)
+CREATE TABLE IF NOT EXISTS tarefas (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+    titulo TEXT NOT NULL,
+    vencimento TEXT NOT NULL,
+    feito INTEGER NOT NULL DEFAULT 0,
+    feito_em TEXT,
+    chave TEXT,                    -- tarefas automáticas (ex.: erros-notas)
+    criado_por INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_tarefas ON tarefas (escritorio_id, feito, vencimento);

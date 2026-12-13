@@ -21,10 +21,9 @@
         </select>
       </div>
       <div>
-        <label for="segmento">Segmento</label>
-        <select id="segmento" name="segmento">
-          <option value="geral" {{ 'selected' if d.segmento != 'farmacia' }}>Comércio e serviços em geral</option>
-          <option value="farmacia" {{ 'selected' if d.segmento == 'farmacia' }}>Farmácia ou drogaria</option>
+        <label for="nicho">Nicho</label>
+        <select id="nicho" name="nicho">
+          {% for x in nichos %}<option value="{{ x.id }}" {{ 'selected' if (d.nicho or ('farmacia' if d.segmento == 'farmacia' else 'varejo')) == x.id }}>{{ x.nome }}</option>{% endfor %}
         </select>
       </div>
       <div>

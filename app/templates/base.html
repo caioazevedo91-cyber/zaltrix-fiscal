@@ -22,8 +22,12 @@
       {% set ep = request.endpoint or '' %}
       <a href="{{ url_for('web.painel') }}" class="{{ 'ativo' if ep in ('web.painel','web.empresa','web.nota','web.produtos') }}">{{ 'Minha empresa' if g.empresa_restrita else 'Painel' }}</a>
       <a href="{{ url_for('web.enviar') }}" class="{{ 'ativo' if ep in ('web.enviar','web.lote') }}">Enviar notas</a>
+      {% if not g.empresa_restrita %}<a href="{{ url_for('gestao.tarefas') }}" class="{{ 'ativo' if ep == 'gestao.tarefas' }}">Tarefas{% if tarefas_atrasadas %}<span class="contador">{{ tarefas_atrasadas }}</span>{% endif %}</a>
+      <a href="{{ url_for('gestao.fornecedores') }}" class="{{ 'ativo' if ep == 'gestao.fornecedores' }}">Fornecedores</a>
+      <a href="{{ url_for('gestao.oportunidades') }}" class="{{ 'ativo' if ep == 'gestao.oportunidades' }}">Oportunidades</a>
+      <a href="{{ url_for('gestao.ferramentas') }}" class="{{ 'ativo' if ep == 'gestao.ferramentas' }}">Ferramentas</a>{% endif %}
       <a href="{{ url_for('sol.alertas') }}" class="{{ 'ativo' if ep == 'sol.alertas' }}">Alertas{% if alertas_nao_lidos %}<span class="contador">{{ alertas_nao_lidos }}</span>{% endif %}</a>
-      <a href="{{ url_for('assistente.pagina') }}" class="{{ 'ativo' if ep.startswith('assistente.') }}">Assistente</a>
+      <a href="{{ url_for('assistente.pagina') }}" class="{{ 'ativo' if ep.startswith('assistente.') }}">Copiloto IA</a>
       <a href="{{ url_for('web.simulador') }}" class="{{ 'ativo' if ep == 'web.simulador' }}">Simulador</a>
       {% if not g.empresa_restrita %}<a href="{{ url_for('web.equipe') }}" class="{{ 'ativo' if ep == 'web.equipe' }}">Equipe e API</a>{% endif %}
       {% if usuario.superadmin %}<a href="{{ url_for('admin.inicio') }}" class="{{ 'ativo' if ep.startswith('admin.') }}">Administração{% if chamados_abertos %}<span class="contador" title="Chamados abertos">{{ chamados_abertos }}</span>{% endif %}</a>{% endif %}

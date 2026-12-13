@@ -71,15 +71,17 @@ def painel():
     tot["saude"] = round(sum(validas) / len(validas)) if validas else None
     from .automacoes import dias_sem_envio
     dias = {e["id"]: dias_sem_envio(e["ultima"]) for e in empresas}
+    from .gestao import agenda, total_oportunidades
     return render_template("painel.html", empresas=empresas, tot=tot, lotes=lotes, saude=notas_saude,
-                           dias=dias, faixa=saude.faixa)
+                           dias=dias, faixa=saude.faixa, agenda=agenda(db, esc),
+                           oport=total_oportunidades(db, g.escritorio, empresas), hoje=datetime.now().date().isoformat())
 
 
 # ---------------------------------------------------------------- empresas
 @bp.route("/empresas/nova", methods=["GET", "POST"])
 @equipe_obrigatoria
 def empresa_nova():
-    d = {k: request.form.get(k, "").strip() for k in ("cnpj", "razao_social", "regime", "uf", "segmento")}
+    d = {k: request.form.get(k, "").strip() for k in ("cnpj", "razao_social", "regime", "uf", "segmento", "nicho")}
     if request.method == "POST":
         cnpj = so_digitos(d["cnpj"])
         db = get_db()
@@ -97,14 +99,16 @@ def empresa_nova():
             erro = "Esta empresa já está cadastrada."
         if erro:
             flash(erro, "erro")
-            return render_template("empresa_form.html", d=d, nova=True), 400
-        eid = db.execute("INSERT INTO empresas (escritorio_id, cnpj, razao_social, regime, uf, segmento) VALUES (?,?,?,?,?,?)",
+            return render_template("empresa_form.html", d=d, nova=True, nichos=_nichos()), 400
+        from . import nichos as nx
+        n = nx.nicho(d["nicho"] or ("farmacia" if d["segmento"] == "farmacia" else "varejo"))
+        eid = db.execute("INSERT INTO empresas (escritorio_id, cnpj, razao_social, regime, uf, segmento, nicho) VALUES (?,?,?,?,?,?,?)",
                          (g.escritorio["id"], cnpj, d["razao_social"], d["regime"], d["uf"].upper()[:2],
-                          "farmacia" if d["segmento"] == "farmacia" else "geral")).lastrowid
+                          "farmacia" if n["id"] == "farmacia" else "geral", n["id"])).lastrowid
         db.commit()
         flash("Empresa cadastrada. Agora envie as notas dela.", "ok")
         return redirect(url_for("web.empresa", eid=eid))
-    return render_template("empresa_form.html", d=d, nova=True)
+    return render_template("empresa_form.html", d=d, nova=True, nichos=_nichos())
 
 
 @bp.route("/empresas/<int:eid>/editar", methods=["GET", "POST"])
@@ -127,15 +131,23 @@ def empresa_editar(eid):
             flash("Preencha a razão social e o regime.", "erro")
         else:
             db = get_db()
-            db.execute("UPDATE empresas SET razao_social=?, regime=?, uf=?, segmento=? WHERE id=?",
+            from . import nichos as nx
+            n = nx.nicho(request.form.get("nicho") or ("farmacia" if request.form.get("segmento") == "farmacia" else nx.nicho_padrao(e)))
+            db.execute("UPDATE empresas SET razao_social=?, regime=?, uf=?, segmento=?, nicho=? WHERE id=?",
                        (nome, regime, request.form.get("uf", "").upper()[:2],
-                        "farmacia" if request.form.get("segmento") == "farmacia" else "geral", eid))
+                        "farmacia" if n["id"] == "farmacia" else "geral", n["id"], eid))
             db.commit()
             if regime != e["regime"]:
                 reauditar_empresa(db, referencia(), eid)
             flash("Dados atualizados.", "ok")
             return redirect(url_for("web.empresa", eid=eid))
-    return render_template("empresa_form.html", d=dict(e), nova=False, empresa=e)
+    from . import nichos as nx
+    return render_template("empresa_form.html", d=dict(e, nicho=nx.nicho_padrao(e)), nova=False, empresa=e, nichos=_nichos())
+
+
+def _nichos():
+    from . import nichos as nx
+    return nx.lista()
 
 
 @bp.get("/empresas/<int:eid>")

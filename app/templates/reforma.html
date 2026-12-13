@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block titulo %}Reforma · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>Reforma e diagnóstico</h1>
+    <p class="suave">{{ e.razao_social }} · {{ n.nome }} · {{ e.regime|rotulo }}</p>
+  </div>
+  <div class="acoes"><a class="botao claro" href="{{ url_for('web.relatorio_pdf', eid=e.id) }}">Relatório PDF</a></div>
+</div>
+
+<div class="grade">
+  <div class="cartao destaque">
+    <div class="rotulo">Imposto sobre o consumo em 2033</div>
+    {% if sim.tem_dados %}<div class="numero">{{ sim.final_pct|num(1) }}%</div>
+    <div class="rotulo">hoje {{ sim.hoje_pct|num(1) }}% · {{ '+' if sim.diferenca >= 0 else '−' }}{{ sim.diferenca|abs|brl }} por mês</div>
+    {% else %}<div class="numero">-</div><div class="rotulo">informe o faturamento abaixo</div>{% endif %}
+  </div>
+  <div class="cartao"><div class="numero {{ {'critico':'vermelho','atencao':'amarelo','ok':'verde'}[nivel[1]] }}">{{ pontos }}</div><div class="rotulo">risco na reforma (0 a 100) · {{ nivel[0] }}</div></div>
+  <div class="cartao"><div class="numero">{{ servicos|length }}</div><div class="rotulo">serviços de consultoria indicados</div></div>
+  <div class="cartao"><div class="numero">{{ tarefas|selectattr('feito','equalto',0)|list|length }}</div><div class="rotulo">tarefas abertas</div></div>
+</div>
+
+<div class="colunas" style="margin-top:1rem">
+  <div class="cartao">
+    <h2 style="margin-top:0">{{ n.nome }}</h2>
+    <span class="selo info">{{ n.tratamento }}</span>
+    <p>{{ n.nota }}</p>
+    <h3>Dores do empresário</h3>
+    <ul>{% for x in n.dores %}<li>{{ x }}</li>{% endfor %}</ul>
+    <h3>Automações com IA</h3>
+    <ul>{% for x in n.ia %}<li>{{ x }}</li>{% endfor %}</ul>
+  </div>
+  <div class="cartao">
+    <h2 style="margin-top:0">Soluções indicadas</h2>
+    <div class="modulos">{% for k in n.solucoes %}<div class="modulo"><b>{{ modulos[k].nome }}</b>{{ modulos[k].descricao }}</div>{% endfor %}</div>
+  </div>
+</div>
+
+<h2 id="dados">Simulação 2026–2033</h2>
+<div class="colunas">
+  <div class="cartao">
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="dados">
+      <div class="linha-form">
+        <div><label>Nicho</label><select name="nicho">{% for x in nichos %}<option value="{{ x.id }}" {{ 'selected' if x.id == n.id }}>{{ x.nome }}</option>{% endfor %}</select></div>
+        <div><label>Celular (WhatsApp)</label><input type="text" name="telefone" value="{{ d.telefone }}" inputmode="tel" placeholder="DDD + número"></div>
+        <div><label>Faturamento mensal (R$)</label><input type="number" step="0.01" name="faturamento" value="{{ d.faturamento }}"></div>
+        <div><label>Compras com crédito (% do faturamento)</label><input type="number" step="0.1" name="compras_pct" value="{{ d.compras_pct }}"></div>
+        <div><label>PIS/Cofins hoje (%)</label><input type="number" step="0.01" name="pis_cofins_pct" value="{{ d.pis_cofins_pct }}"></div>
+        <div><label>ICMS/ISS hoje (%)</label><input type="number" step="0.01" name="icms_iss_pct" value="{{ d.icms_iss_pct }}"></div>
+        <div><label>Redução média nas vendas (%)</label><input type="number" step="1" name="reducao_pct" value="{{ d.reducao_pct }}"></div>
+      </div>
+      <p class="acoes" style="margin-top:1rem"><button class="botao">Salvar e recalcular</button>
+        <a class="botao claro" href="{{ url_for('gestao.ferramentas', aba='sped') }}">Preencher pelo SPED</a></p>
+    </form>
+    <p class="suave pequeno">CBS de referência {{ cfg.cbs|num(1) }}% e IBS {{ cfg.ibs|num(1) }}% (estimativas; altere em <a href="{{ url_for('gestao.oportunidades') }}#config">Oportunidades</a>).</p>
+  </div>
+  <div class="cartao">
+    {% if sim.tem_dados %}
+    <div class="barras">
+      <div class="b"><span>Hoje</span><div class="trilho"><i class="hoje" style="width:{{ sim.hoje / sim.maior * 100 }}%"></i></div><span class="num">{{ sim.hoje|brl }}</span></div>
+      {% for l in sim.linhas %}<div class="b"><span>{{ l.ano }}</span><div class="trilho"><i style="width:{{ l.imposto_novo / sim.maior * 100 }}%"></i></div><span class="num">{{ l.imposto_novo|brl }}</span></div>{% endfor %}
+    </div>
+    <p class="suave pequeno">Imposto sobre o consumo por mês. Estimativa para planejamento.</p>
+    {% else %}<p class="suave">Informe o faturamento mensal para ver a transição ano a ano.</p>{% endif %}
+  </div>
+</div>
+
+<div class="colunas" style="margin-top:1rem">
+  <div class="cartao" id="diag">
+    <h2 style="margin-top:0">Diagnóstico</h2>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="diag">
+      {% for k, texto, _ in perguntas %}<label class="check"><input type="checkbox" name="{{ k }}" {{ 'checked' if d.diag.get(k) }}>{{ texto }}</label>{% endfor %}
+      <p style="margin-top:.8rem"><button class="botao claro">Atualizar diagnóstico</button></p>
+    </form>
+  </div>
+  <div class="cartao" id="checklist">
+    <h2 style="margin-top:0">Checklist do contador</h2>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="checklist">
+      {% for x in n.checklist %}<label class="check"><input type="checkbox" name="c{{ loop.index0 }}" {{ 'checked' if d.checklist[loop.index0] }}>{{ x }}</label>{% endfor %}
+      <p style="margin-top:.8rem"><button class="botao claro">Salvar checklist</button></p>
+    </form>
+  </div>
+</div>
+
+<h2 id="tarefas">Tarefas</h2>
+<div class="cartao lista-tarefas">
+  <form method="post" action="{{ url_for('gestao.tarefas') }}" class="filtros" style="margin-top:0">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="criar">
+    <input type="hidden" name="empresa_id" value="{{ e.id }}"><input type="hidden" name="voltar" value="{{ url_for('gestao.reforma', eid=e.id) }}#tarefas">
+    <input type="text" name="titulo" placeholder="Nova tarefa" required style="flex:1;min-width:200px">
+    <input type="date" name="vencimento" value="{{ hoje }}" style="width:auto">
+    <button class="botao mini">Adicionar</button>
+  </form>
+  {% for t in tarefas %}
+  <div class="tarefa {{ 'feita' if t.feito }}">
+    <form method="post" action="{{ url_for('gestao.tarefas') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="{{ 'reabrir' if t.feito else 'feito' }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="voltar" value="{{ url_for('gestao.reforma', eid=e.id) }}#tarefas"><button class="marcar {{ 'feito' if t.feito }}" aria-label="Marcar"></button></form>
+    <div class="t-texto"><b>{{ t.titulo }}</b></div>
+    <span class="selo {{ 'critico' if not t.feito and t.vencimento < hoje else 'neutro' }}">{{ t.vencimento|data }}</span>
+  </div>
+  {% else %}<p class="suave">Sem tarefas.</p>{% endfor %}
+</div>
+
+<div class="colunas" style="margin-top:1rem">
+  <div class="cartao">
+    <h2 style="margin-top:0">Mensagem para o cliente</h2>
+    <div class="texto-pronto">{{ msg }}</div>
+    <p class="acoes" style="margin-top:.6rem"><a class="botao verde" href="{{ wa }}" target="_blank" rel="noopener">Abrir no WhatsApp</a></p>
+  </div>
+  <div class="cartao">
+    <h2 style="margin-top:0">Consultoria indicada</h2>
+    {% if servicos %}
+    <table>{% for s in servicos %}<tr><td><b>{{ s.servico }}</b><br><span class="pequeno suave">{{ s.motivo }}</span></td><td class="num">{{ s.valor|brl }}</td></tr>{% endfor %}</table>
+    <details style="margin-top:.6rem"><summary class="pequeno">Ver proposta pronta</summary><div class="texto-pronto" style="margin-top:.5rem">{{ proposta }}</div></details>
+    {% else %}<p class="suave">Preencha o diagnóstico e a simulação para ver os serviços indicados.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "2.1.0"
+VERSAO = "3.0.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -39,6 +39,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .api import bp as api_bp
     from .solucoes import bp as sol_bp
     from .assistente import bp as assistente_bp
+    from .gestao import bp as gestao_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(web_bp)
@@ -46,6 +47,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(api_bp)
     app.register_blueprint(sol_bp)
     app.register_blueprint(assistente_bp)
+    app.register_blueprint(gestao_bp)
 
     @app.before_request
     def antes():
@@ -67,6 +69,12 @@ def create_app(config: dict | None = None) -> Flask:
             return 0
         return dbmod.get_db().execute("SELECT COUNT(*) FROM chamados WHERE status='aberto'").fetchone()[0]
 
+    def _tarefas_atrasadas():
+        if g.get("escritorio") is None or g.get("empresa_restrita"):
+            return 0
+        return dbmod.get_db().execute("SELECT COUNT(*) FROM tarefas WHERE escritorio_id=? AND feito=0 AND vencimento<=date('now','localtime')",
+                                      (g.escritorio["id"],)).fetchone()[0]
+
     @app.context_processor
     def contexto():
         if "csrf" not in session:
@@ -79,6 +87,7 @@ def create_app(config: dict | None = None) -> Flask:
             "versao": VERSAO,
             "alertas_nao_lidos": _nao_lidos(),
             "chamados_abertos": _chamados_abertos(),
+            "tarefas_atrasadas": _tarefas_atrasadas(),
         }
 
     from .filtros import registrar_filtros

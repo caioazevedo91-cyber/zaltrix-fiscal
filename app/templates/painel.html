@@ -21,6 +21,26 @@
   <div class="cartao"><div class="numero">{{ tot.pendentes|inteiro }}</div><div class="rotulo">produtos para revisar</div></div>
 </div>
 
+{% if oport %}
+<a class="cartao faixa-oport" href="{{ url_for('gestao.oportunidades') }}">
+  <span><b>{{ oport|brl }} em consultoria de reforma indicada para a sua carteira</b><br><span class="suave pequeno">Veja os serviços que cada empresa precisa e envie a proposta pronta</span></span>
+  <span class="selo info">Ver oportunidades ›</span>
+</a>
+{% endif %}
+{% if agenda %}
+<h2>Agenda</h2>
+<div class="cartao lista-tarefas">
+  {% for t in agenda %}
+  <div class="tarefa">
+    <form method="post" action="{{ url_for('gestao.tarefas') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="feito"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="voltar" value="{{ url_for('web.painel') }}"><button class="marcar" title="Marcar como feita" aria-label="Marcar como feita"></button></form>
+    <div class="t-texto"><b>{{ t.titulo }}</b><br><a class="pequeno" href="{{ url_for('gestao.reforma', eid=t.empresa_id) }}">{{ t.razao_social }}</a></div>
+    <span class="selo {{ 'critico' if t.vencimento < hoje else ('atencao' if t.vencimento == hoje else 'neutro') }}">{{ 'Atrasada · ' if t.vencimento < hoje }}{{ 'Hoje' if t.vencimento == hoje else t.vencimento|data }}</span>
+  </div>
+  {% endfor %}
+  <p class="pequeno" style="margin:.6rem 0 0"><a href="{{ url_for('gestao.tarefas') }}">Ver todas as tarefas ›</a></p>
+</div>
+{% endif %}
+
 <h2>Empresas</h2>
 {% if not empresas %}
   <div class="cartao">

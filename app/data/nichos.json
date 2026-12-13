@@ -1,0 +1,832 @@
+{
+ "modulos": {
+  "nfe": {
+   "nome": "Conferência de notas (XML)",
+   "descricao": "Confere IBS/CBS, CST e classificação tributária de cada nota em lote e aponta o erro antes da multa."
+  },
+  "ncm": {
+   "nome": "Classificação com IA",
+   "descricao": "Sugere o tratamento de cada item a partir do NCM e da descrição; o contador aprova."
+  },
+  "sim": {
+   "nome": "Simulador 2026–2033",
+   "descricao": "Mostra ano a ano quanto a empresa paga na transição."
+  },
+  "cred": {
+   "nome": "Gestão de créditos",
+   "descricao": "Soma o IBS/CBS das notas de entrada e mostra o crédito a aproveitar."
+  },
+  "split": {
+   "nome": "Split payment e caixa",
+   "descricao": "Projeta o imposto retido na hora do pagamento e o efeito no fluxo de caixa."
+  },
+  "preco": {
+   "nome": "Precificação da reforma",
+   "descricao": "Recalcula preço e margem com o imposto novo."
+  },
+  "simples": {
+   "nome": "Simples x regime regular",
+   "descricao": "Compara ficar no Simples ou recolher IBS/CBS por fora para o cliente PJ ter crédito."
+  },
+  "contr": {
+   "nome": "Revisão de contratos",
+   "descricao": "Encontra contratos longos sem cláusula de reajuste pelo imposto novo."
+  },
+  "benef": {
+   "nome": "Fim dos incentivos de ICMS",
+   "descricao": "Mapeia benefícios que acabam até 2032 e o impacto na margem."
+  },
+  "sel": {
+   "nome": "Imposto Seletivo",
+   "descricao": "Identifica produtos com IS (bebidas alcoólicas e açucaradas, cigarros, veículos e outros)."
+  },
+  "alert": {
+   "nome": "Alertas no WhatsApp",
+   "descricao": "Mensagem pronta com pendências e erros para o WhatsApp do cliente."
+  },
+  "assist": {
+   "nome": "Assistente IA",
+   "descricao": "Copiloto que responde dúvidas, consulta a carteira e cria tarefas."
+  },
+  "radar": {
+   "nome": "Radar de legislação",
+   "descricao": "Lista de mudanças de regra que afetam a carteira."
+  },
+  "rel": {
+   "nome": "Relatórios do escritório",
+   "descricao": "Relatório PDF e planilhas com a marca do escritório para enviar todo mês."
+  }
+ },
+ "nichos": [
+  {
+   "id": "varejo",
+   "nome": "Comércio e lojas",
+   "tratamento": "Alíquota padrão",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 7,
+   "compras": 60,
+   "nota": "A maior parte do varejo paga a alíquota cheia, mas passa a ter crédito amplo sobre o que compra.",
+   "dores": [
+    "Milhares de itens para reclassificar nas notas",
+    "Não sabe se o preço vai subir ou cair",
+    "Cliente PJ vai preferir fornecedor que gera crédito",
+    "Imposto retido no split payment aperta o caixa"
+   ],
+   "solucoes": [
+    "nfe",
+    "ncm",
+    "preco",
+    "cred",
+    "split",
+    "simples"
+   ],
+   "ia": [
+    "IA classifica o cadastro de produtos inteiro de uma vez",
+    "Alerta quando um fornecedor manda nota sem IBS/CBS",
+    "Sugere novo preço por produto mantendo a margem"
+   ],
+   "checklist": [
+    "Revisar NCM e classificação tributária do cadastro",
+    "Conferir crédito das notas de compra do mês",
+    "Simular Simples x regime regular para clientes PJ",
+    "Ajustar o PDV para os novos campos da nota"
+   ]
+  },
+  {
+   "id": "mercado",
+   "nome": "Supermercados e mercearias",
+   "tratamento": "Cesta básica zero e reduções de 60%",
+   "reducao": 35,
+   "pis_cofins": 2.5,
+   "icms_iss": 5,
+   "compras": 70,
+   "nota": "Itens da cesta básica nacional têm alíquota zero e muitos alimentos têm 60% de redução. Num mesmo carrinho convivem três tratamentos.",
+   "dores": [
+    "Cada item pode ter alíquota zero, reduzida ou cheia",
+    "Erro de classificação vira multa em volume",
+    "Margem baixa: erro de preço pesa",
+    "Cashback para baixa renda muda o caixa"
+   ],
+   "solucoes": [
+    "ncm",
+    "nfe",
+    "preco",
+    "cred",
+    "split",
+    "alert"
+   ],
+   "ia": [
+    "IA separa cesta básica, redução de 60% e padrão",
+    "Confere as notas de compra dos fornecedores",
+    "Avisa quais preços mudam na virada de cada ano"
+   ],
+   "checklist": [
+    "Mapear itens da cesta básica nacional",
+    "Classificar alimentos com redução de 60%",
+    "Conferir crédito de compras com alíquota reduzida",
+    "Testar o PDV com os novos campos"
+   ]
+  },
+  {
+   "id": "posto",
+   "nome": "Postos de combustível",
+   "tratamento": "Regime específico (monofásico)",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 7,
+   "compras": 60,
+   "nota": "Combustível tem cobrança monofásica, com valor fixo por litro. A simulação vale para conveniência, troca de óleo e serviços.",
+   "dores": [
+    "Combustível e conveniência com regras diferentes",
+    "Diferença entre bomba, caixa e estoque",
+    "Conveniência e lubrificantes na alíquota cheia",
+    "Frotas querem nota certa para ter crédito"
+   ],
+   "solucoes": [
+    "nfe",
+    "cred",
+    "preco",
+    "split",
+    "alert",
+    "rel"
+   ],
+   "ia": [
+    "IA separa combustível e loja em cada nota",
+    "Alerta de diferença entre venda e estoque",
+    "Relatório mensal automático para o dono"
+   ],
+   "checklist": [
+    "Separar receitas de combustível e de outros produtos",
+    "Conferir notas dos clientes de frota",
+    "Revisar preços da conveniência",
+    "Validar o tratamento do combustível com especialista"
+   ]
+  },
+  {
+   "id": "restaurante",
+   "nome": "Bares, restaurantes e lanchonetes",
+   "tratamento": "Regime específico com redução de 40%",
+   "reducao": 40,
+   "pis_cofins": 3.65,
+   "icms_iss": 3.2,
+   "compras": 35,
+   "nota": "Alimentação preparada tem 40% de redução, bebida alcoólica fica de fora e o cliente empresa não toma crédito da refeição.",
+   "dores": [
+    "Bebida alcoólica tributada à parte, sem redução",
+    "Clientes empresa perdem o crédito da refeição",
+    "Delivery e taxa de serviço com tratamento próprio",
+    "Imposto pode subir para quem tem regime especial de ICMS"
+   ],
+   "solucoes": [
+    "sim",
+    "preco",
+    "nfe",
+    "simples",
+    "split",
+    "alert"
+   ],
+   "ia": [
+    "IA separa no cardápio o que tem redução",
+    "Recalcula o preço de cada prato",
+    "Avisa quando o imposto do mês foge do previsto"
+   ],
+   "checklist": [
+    "Separar bebidas alcoólicas no cadastro",
+    "Revisar preços do cardápio",
+    "Avaliar Simples x regime regular",
+    "Rever contratos de refeição para empresas"
+   ]
+  },
+  {
+   "id": "hotel",
+   "nome": "Hotelaria, turismo e parques",
+   "tratamento": "Regime específico com redução de 40%",
+   "reducao": 40,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 30,
+   "nota": "Hotéis, parques e agências de turismo têm 40% de redução, com regras próprias de crédito. Locação curta entra na regra de hotelaria.",
+   "dores": [
+    "Hospedagem corporativa pode ficar mais cara",
+    "Pacotes com serviços de tratamentos diferentes",
+    "Locação curta (aplicativos) muda de regra",
+    "Sazonalidade complica o caixa com split payment"
+   ],
+   "solucoes": [
+    "sim",
+    "preco",
+    "nfe",
+    "split",
+    "contr",
+    "assist"
+   ],
+   "ia": [
+    "IA separa os serviços de cada pacote",
+    "Simula alta e baixa temporada",
+    "Gera relatório para o contador"
+   ],
+   "checklist": [
+    "Separar diárias, alimentação e extras",
+    "Revisar contratos com empresas e agências",
+    "Simular tarifas de 2027 e 2033",
+    "Conferir regra de locação por temporada"
+   ]
+  },
+  {
+   "id": "industria",
+   "nome": "Indústria",
+   "tratamento": "Alíquota padrão e crédito amplo",
+   "reducao": 0,
+   "pis_cofins": 6,
+   "icms_iss": 8,
+   "compras": 55,
+   "nota": "O IPI zera a partir de 2027 (exceto produtos ligados à Zona Franca) e a indústria tem crédito de quase tudo que compra. Alguns produtos pagam Imposto Seletivo.",
+   "dores": [
+    "Incentivos de ICMS acabam até 2032",
+    "Crédito acumulado parado no caixa",
+    "Contratos longos sem cláusula de reajuste",
+    "Produtos sujeitos ao Imposto Seletivo"
+   ],
+   "solucoes": [
+    "cred",
+    "benef",
+    "contr",
+    "sel",
+    "ncm",
+    "sim"
+   ],
+   "ia": [
+    "IA cruza as compras e encontra crédito perdido",
+    "Mapa dos incentivos e de quando cada um acaba",
+    "Revisão de contratos com IA"
+   ],
+   "checklist": [
+    "Levantar incentivos de ICMS e prazos",
+    "Conferir crédito de insumos e despesas",
+    "Verificar produtos com Imposto Seletivo",
+    "Revisar contratos de fornecimento"
+   ]
+  },
+  {
+   "id": "distribuidora",
+   "nome": "Distribuidoras e atacado",
+   "tratamento": "Alíquota padrão",
+   "reducao": 0,
+   "pis_cofins": 4,
+   "icms_iss": 6,
+   "compras": 75,
+   "nota": "Margem pequena e volume grande: crédito e caixa decidem o resultado.",
+   "dores": [
+    "Fim da substituição tributária de ICMS",
+    "Clientes exigem nota que gere crédito",
+    "Split payment retém imposto antes do dinheiro entrar",
+    "Benefícios de ICMS da operação acabam"
+   ],
+   "solucoes": [
+    "cred",
+    "split",
+    "benef",
+    "nfe",
+    "preco",
+    "rel"
+   ],
+   "ia": [
+    "IA confere o crédito de cada nota de entrada",
+    "Projeção de caixa com split payment",
+    "Alerta de nota com erro do fornecedor"
+   ],
+   "checklist": [
+    "Mapear produtos com substituição tributária",
+    "Conferir créditos de entrada",
+    "Projetar caixa com split payment",
+    "Revisar benefícios fiscais"
+   ]
+  },
+  {
+   "id": "servicos",
+   "nome": "Serviços em geral",
+   "tratamento": "Alíquota padrão (maior aumento)",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 10,
+   "nota": "Agências, TI, limpeza, segurança e consultorias saem de ISS de 2% a 5% para a alíquota cheia. Folha não gera crédito.",
+   "dores": [
+    "Carga pode mais que dobrar",
+    "Poucas compras para gerar crédito",
+    "Contratos longos com preço travado",
+    "Cliente PJ vai pedir desconto ou crédito"
+   ],
+   "solucoes": [
+    "sim",
+    "simples",
+    "contr",
+    "preco",
+    "split",
+    "assist"
+   ],
+   "ia": [
+    "IA revisa contratos e indica os que precisam de reajuste",
+    "Simula Simples x regime regular",
+    "Assistente explica o aumento ao cliente"
+   ],
+   "checklist": [
+    "Simular impacto para 2027 e 2033",
+    "Avaliar Simples x regime regular",
+    "Revisar contratos com mais de 12 meses",
+    "Repassar o imposto no preço"
+   ]
+  },
+  {
+   "id": "liberais",
+   "nome": "Profissionais liberais",
+   "tratamento": "Redução de 30%",
+   "reducao": 30,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 10,
+   "nota": "Profissões intelectuais com conselho (advogados, contadores, engenheiros, arquitetos e outras) têm 30% de redução.",
+   "dores": [
+    "Mesmo com redução, o imposto sobe para quem sai do ISS fixo",
+    "Escolha entre Simples e regime regular",
+    "Honorários em contratos antigos",
+    "Clientes empresa querem crédito"
+   ],
+   "solucoes": [
+    "sim",
+    "simples",
+    "contr",
+    "preco",
+    "assist",
+    "rel"
+   ],
+   "ia": [
+    "IA calcula o honorário novo",
+    "Compara regimes por perfil de cliente",
+    "Relatório pronto para o sócio"
+   ],
+   "checklist": [
+    "Confirmar se a profissão tem a redução de 30%",
+    "Simular regimes",
+    "Revisar contratos de honorários",
+    "Planejar repasse no preço"
+   ]
+  },
+  {
+   "id": "saude",
+   "nome": "Clínicas e saúde",
+   "tratamento": "Redução de 60%",
+   "reducao": 60,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 20,
+   "nota": "Serviços de saúde listados na lei têm 60% de redução. Cada serviço da clínica precisa ser enquadrado.",
+   "dores": [
+    "Nem todo serviço entra na redução (ex.: estética)",
+    "Equipamentos caros com crédito mal aproveitado",
+    "Convênios com contratos longos",
+    "Dúvida entre Simples e regime regular"
+   ],
+   "solucoes": [
+    "ncm",
+    "sim",
+    "cred",
+    "contr",
+    "simples",
+    "assist"
+   ],
+   "ia": [
+    "IA enquadra cada procedimento",
+    "Confere créditos de equipamentos e insumos",
+    "Explica valores ao paciente"
+   ],
+   "checklist": [
+    "Enquadrar cada serviço na redução",
+    "Separar procedimentos estéticos",
+    "Revisar contratos de convênio",
+    "Conferir crédito de equipamentos"
+   ]
+  },
+  {
+   "id": "educacao",
+   "nome": "Escolas e educação",
+   "tratamento": "Redução de 60%",
+   "reducao": 60,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 15,
+   "nota": "Ensino listado na lei (infantil, fundamental, médio, superior, técnico e outros) tem 60% de redução. Cursos livres podem ficar na alíquota cheia.",
+   "dores": [
+    "Cursos livres e material com regra diferente",
+    "Mensalidades reajustadas uma vez por ano",
+    "Folha alta sem crédito",
+    "Pagamentos parcelados"
+   ],
+   "solucoes": [
+    "sim",
+    "preco",
+    "ncm",
+    "contr",
+    "split",
+    "assist"
+   ],
+   "ia": [
+    "IA separa cursos com e sem redução",
+    "Simula a mensalidade do próximo ano",
+    "Responde dúvidas de pais"
+   ],
+   "checklist": [
+    "Separar ensino regular e cursos livres",
+    "Simular reajuste das mensalidades",
+    "Revisar contratos de matrícula",
+    "Conferir material didático"
+   ]
+  },
+  {
+   "id": "construcao",
+   "nome": "Construção e incorporação",
+   "tratamento": "Regime de imóveis (redução de 50%)",
+   "reducao": 50,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 35,
+   "nota": "Operações com imóveis têm 50% de redução, além do redutor de ajuste e do redutor social na venda de residenciais novos.",
+   "dores": [
+    "Obras longas atravessam a transição",
+    "Cálculo do redutor de ajuste",
+    "Regime transitório do RET",
+    "Crédito sobre materiais e subempreitadas"
+   ],
+   "solucoes": [
+    "sim",
+    "cred",
+    "contr",
+    "preco",
+    "radar",
+    "rel"
+   ],
+   "ia": [
+    "IA projeta o imposto por obra e por ano",
+    "Confere créditos de materiais",
+    "Alerta de mudança de regra do setor"
+   ],
+   "checklist": [
+    "Projetar imposto por empreendimento",
+    "Avaliar regime transitório",
+    "Conferir créditos de obra",
+    "Revisar contratos de venda na planta"
+   ]
+  },
+  {
+   "id": "imobiliaria",
+   "nome": "Imobiliárias e locação",
+   "tratamento": "Locação com redução de 70%",
+   "reducao": 70,
+   "pis_cofins": 3.65,
+   "icms_iss": 0,
+   "compras": 5,
+   "nota": "Locação tem 70% de redução e redutor social de R$ 600 por imóvel residencial. Pessoa física vira contribuinte com mais de 3 imóveis e mais de R$ 240 mil de aluguel no ano.",
+   "dores": [
+    "Proprietários pessoa física sem saber se viram contribuintes",
+    "Contratos de aluguel antigos",
+    "Venda de imóveis com redutores",
+    "Taxa de administração e corretagem"
+   ],
+   "solucoes": [
+    "sim",
+    "contr",
+    "assist",
+    "alert",
+    "rel",
+    "radar"
+   ],
+   "ia": [
+    "IA verifica quais proprietários viram contribuintes",
+    "Simula aluguel líquido por contrato",
+    "Explica a regra ao proprietário"
+   ],
+   "checklist": [
+    "Mapear proprietários com mais de 3 imóveis",
+    "Aplicar redutor social nos residenciais",
+    "Revisar contratos de locação",
+    "Simular holding x pessoa física"
+   ]
+  },
+  {
+   "id": "transporte",
+   "nome": "Transporte e logística",
+   "tratamento": "Alíquota padrão",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 12,
+   "compras": 40,
+   "nota": "Transporte de carga segue a alíquota padrão, com crédito de combustível, peças e manutenção. Transporte coletivo de passageiros tem regime próprio.",
+   "dores": [
+    "Fretes interestaduais com regra de destino",
+    "Crédito sobre diesel e manutenção",
+    "Contratos de frete longos",
+    "Clientes cobrando nota correta"
+   ],
+   "solucoes": [
+    "cred",
+    "nfe",
+    "sim",
+    "contr",
+    "split",
+    "rel"
+   ],
+   "ia": [
+    "IA confere as notas de compra da frota",
+    "Calcula o crédito de cada mês",
+    "Tabela de frete recalculada"
+   ],
+   "checklist": [
+    "Conferir crédito de combustível e peças",
+    "Revisar tabela de fretes",
+    "Conferir notas de transporte",
+    "Revisar contratos com clientes"
+   ]
+  },
+  {
+   "id": "agro",
+   "nome": "Agronegócio e produtor rural",
+   "tratamento": "Insumos e produtos com redução de 60%",
+   "reducao": 60,
+   "pis_cofins": 2,
+   "icms_iss": 4,
+   "compras": 50,
+   "nota": "Produtor rural com receita abaixo de R$ 3,6 milhões por ano pode ficar fora do IBS/CBS, e quem compra dele tem crédito presumido. Insumos agropecuários têm redução de 60%.",
+   "dores": [
+    "Decidir se vale ser contribuinte",
+    "Comprador quer crédito na compra",
+    "Exportação com crédito acumulado",
+    "Cooperativas com regras próprias"
+   ],
+   "solucoes": [
+    "simples",
+    "cred",
+    "sim",
+    "assist",
+    "alert",
+    "rel"
+   ],
+   "ia": [
+    "IA compara ser ou não contribuinte",
+    "Calcula crédito acumulado de exportação",
+    "Alertas de vencimento no WhatsApp"
+   ],
+   "checklist": [
+    "Verificar receita anual do produtor",
+    "Simular ser ou não contribuinte",
+    "Conferir crédito de insumos",
+    "Conferir regras da cooperativa"
+   ]
+  },
+  {
+   "id": "ecommerce",
+   "nome": "E-commerce e marketplaces",
+   "tratamento": "Alíquota padrão (destino)",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 8,
+   "compras": 60,
+   "nota": "O imposto vai para o estado e o município de quem compra, e as plataformas respondem pelo recolhimento em várias situações.",
+   "dores": [
+    "Vendas para todo o Brasil com regra de destino",
+    "Marketplace retendo imposto",
+    "Split payment no gateway",
+    "Preço igual em todos os canais"
+   ],
+   "solucoes": [
+    "split",
+    "preco",
+    "nfe",
+    "ncm",
+    "cred",
+    "alert"
+   ],
+   "ia": [
+    "IA concilia vendas, repasses e imposto retido",
+    "Recalcula preço por canal",
+    "Confere notas em massa"
+   ],
+   "checklist": [
+    "Conferir retenções dos marketplaces",
+    "Ajustar preço por canal",
+    "Conferir classificação dos produtos",
+    "Projetar caixa com split payment"
+   ]
+  },
+  {
+   "id": "academia",
+   "nome": "Academias e bem-estar",
+   "tratamento": "Alíquota padrão",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 15,
+   "nota": "Academias e estúdios seguem a alíquota padrão, saindo do ISS. Mensalidades recorrentes precisam ser repensadas.",
+   "dores": [
+    "Imposto sobe com poucas compras para crédito",
+    "Planos anuais com preço fechado",
+    "Muitas academias no Simples",
+    "Concorrência forte no preço"
+   ],
+   "solucoes": [
+    "sim",
+    "simples",
+    "preco",
+    "contr",
+    "assist",
+    "alert"
+   ],
+   "ia": [
+    "IA simula o preço dos planos",
+    "Compara Simples x regime regular",
+    "Assistente para o dono"
+   ],
+   "checklist": [
+    "Simular impacto nos planos",
+    "Avaliar regime",
+    "Revisar planos anuais",
+    "Repassar no preço"
+   ]
+  },
+  {
+   "id": "beleza",
+   "nome": "Salões, estética e barbearias",
+   "tratamento": "Alíquota padrão",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 25,
+   "nota": "Beleza e estética seguem a alíquota padrão. Quase todos estão no Simples e usam parceria com profissionais.",
+   "dores": [
+    "Parceria com profissionais e divisão de valores",
+    "Produtos e serviços na mesma venda",
+    "Dúvida sobre ficar no Simples",
+    "Margem pequena"
+   ],
+   "solucoes": [
+    "simples",
+    "preco",
+    "sim",
+    "assist",
+    "alert",
+    "nfe"
+   ],
+   "ia": [
+    "IA separa produto e serviço",
+    "Recalcula tabela de preços",
+    "Alertas de vencimento"
+   ],
+   "checklist": [
+    "Conferir modelo de parceria",
+    "Separar produtos e serviços",
+    "Avaliar Simples",
+    "Revisar tabela de preços"
+   ]
+  },
+  {
+   "id": "oficina",
+   "nome": "Oficinas e autopeças",
+   "tratamento": "Alíquota padrão",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 7,
+   "compras": 50,
+   "nota": "Peças com substituição tributária passam para o crédito amplo. Mão de obra da oficina sai do ISS.",
+   "dores": [
+    "Fim da substituição tributária das peças",
+    "Peça e serviço na mesma venda",
+    "Estoque com imposto antigo",
+    "Clientes frota querem crédito"
+   ],
+   "solucoes": [
+    "ncm",
+    "nfe",
+    "cred",
+    "preco",
+    "split",
+    "alert"
+   ],
+   "ia": [
+    "IA classifica o catálogo de peças",
+    "Confere o crédito das compras",
+    "Orçamento com imposto novo"
+   ],
+   "checklist": [
+    "Mapear peças com ST",
+    "Separar peça e serviço",
+    "Conferir crédito do estoque",
+    "Atualizar orçamentos"
+   ]
+  },
+  {
+   "id": "tech",
+   "nome": "Tecnologia e software",
+   "tratamento": "Alíquota padrão",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 3,
+   "compras": 10,
+   "nota": "Software e serviços digitais seguem a alíquota padrão. Exportação de serviços tem imunidade e mantém o crédito.",
+   "dores": [
+    "Aumento grande para quem paga ISS baixo",
+    "Assinaturas com preço fixo",
+    "Venda para o exterior",
+    "Clientes PJ querem crédito"
+   ],
+   "solucoes": [
+    "sim",
+    "simples",
+    "contr",
+    "preco",
+    "split",
+    "assist"
+   ],
+   "ia": [
+    "IA revisa contratos de assinatura",
+    "Simula preço por plano",
+    "Separa vendas para o exterior"
+   ],
+   "checklist": [
+    "Simular impacto",
+    "Separar exportações",
+    "Revisar contratos e planos",
+    "Avaliar regime"
+   ]
+  },
+  {
+   "id": "bebidas",
+   "nome": "Adegas, bebidas e tabacarias",
+   "tratamento": "Alíquota padrão e Imposto Seletivo",
+   "reducao": 0,
+   "pis_cofins": 3.65,
+   "icms_iss": 12,
+   "compras": 70,
+   "nota": "Bebidas alcoólicas, açucaradas e cigarros pagam Imposto Seletivo, em geral cobrado uma vez na fabricação ou importação, e o preço de compra muda.",
+   "dores": [
+    "Preço de compra sobe com o Imposto Seletivo",
+    "Fim da substituição tributária de ICMS",
+    "Cestas e kits com itens de regras diferentes",
+    "Concorrência online"
+   ],
+   "solucoes": [
+    "sel",
+    "ncm",
+    "preco",
+    "cred",
+    "nfe",
+    "alert"
+   ],
+   "ia": [
+    "IA identifica itens com Imposto Seletivo",
+    "Recalcula preço de vinhos e destilados",
+    "Confere crédito das compras"
+   ],
+   "checklist": [
+    "Mapear itens com Imposto Seletivo",
+    "Mapear itens com ST",
+    "Revisar preços",
+    "Conferir kits e cestas"
+   ]
+  },
+  {
+   "id": "farmacia",
+   "nome": "Farmácias (Zaltrix Farma)",
+   "tratamento": "Medicamentos com redução de 60% ou zero",
+   "reducao": 60,
+   "pis_cofins": 2,
+   "icms_iss": 6,
+   "compras": 65,
+   "nota": "Medicamentos têm redução de 60% ou alíquota zero. Farmácias têm um sistema próprio, o Zaltrix Farma; aqui ficam os controles básicos.",
+   "dores": [
+    "Medicamentos com zero, 60% ou alíquota cheia",
+    "Recuperação de PIS/Cofins monofásico",
+    "Perfumaria e higiene com outras regras",
+    "Redes com muitas lojas"
+   ],
+   "solucoes": [
+    "ncm",
+    "nfe",
+    "cred",
+    "preco",
+    "alert",
+    "rel"
+   ],
+   "ia": [
+    "IA separa medicamentos, perfumaria e conveniência",
+    "Confere notas das distribuidoras",
+    "Preço novo por item"
+   ],
+   "checklist": [
+    "Classificar medicamentos",
+    "Separar perfumaria e higiene",
+    "Conferir créditos de compra",
+    "Avaliar o Zaltrix Farma"
+   ]
+  }
+ ]
+}

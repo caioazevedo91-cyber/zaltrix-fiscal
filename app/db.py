@@ -49,6 +49,17 @@ MIGRACOES = [
     ("escritorios", "logo", "BLOB"),
     ("escritorios", "logo_tipo", "TEXT"),
     ("usuarios", "empresa_id", "INTEGER REFERENCES empresas(id) ON DELETE CASCADE"),
+    # 3.0: reforma por nicho
+    ("escritorios", "config", "TEXT"),
+    ("empresas", "nicho", "TEXT"),
+    ("empresas", "telefone", "TEXT"),
+    ("empresas", "faturamento", "REAL"),
+    ("empresas", "compras_pct", "REAL"),
+    ("empresas", "pis_cofins_pct", "REAL"),
+    ("empresas", "icms_iss_pct", "REAL"),
+    ("empresas", "reducao_pct", "REAL"),
+    ("empresas", "diagnostico", "TEXT"),
+    ("empresas", "checklist", "TEXT"),
 ]
 
 

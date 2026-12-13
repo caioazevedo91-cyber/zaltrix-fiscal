@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Tarefas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Tarefas</h1><p class="suave">A rotina do escritório com todas as empresas. O sistema cria tarefas sozinho quando chegam notas com erro crítico.</p></div></div>
+<div class="cartao">
+  <form method="post" class="linha-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="criar">
+    <div><label>Tarefa</label><input type="text" name="titulo" required placeholder="Ex.: Enviar relatório mensal"></div>
+    <div><label>Empresa</label><select name="empresa_id" required>{% for e in empresas %}<option value="{{ e.id }}">{{ e.razao_social }}</option>{% endfor %}</select></div>
+    <div><label>Vencimento</label><input type="date" name="vencimento" value="{{ amanha }}"></div>
+    <div style="align-self:end"><button class="botao">Adicionar tarefa</button></div>
+  </form>
+</div>
+<div class="abas"><a href="?ver=abertas" class="{{ 'ativo' if ver != 'feitas' }}">Em aberto</a><a href="?ver=feitas" class="{{ 'ativo' if ver == 'feitas' }}">Concluídas</a></div>
+{% for nome, lista in grupos %}
+<h2>{{ nome }} <span class="suave pequeno">{{ lista|length }}</span></h2>
+<div class="cartao lista-tarefas">
+  {% for t in lista %}
+  <div class="tarefa {{ 'feita' if t.feito }}">
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="{{ 'reabrir' if t.feito else 'feito' }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="voltar" value="{{ request.full_path }}"><button class="marcar {{ 'feito' if t.feito }}" aria-label="Marcar"></button></form>
+    <div class="t-texto"><b>{{ t.titulo }}</b><br><a class="pequeno" href="{{ url_for('gestao.reforma', eid=t.empresa_id) }}">{{ t.razao_social }}</a>{% if t.chave %} <span class="selo neutro">automática</span>{% endif %}</div>
+    <span class="selo {{ 'critico' if not t.feito and t.vencimento < hoje else 'neutro' }}">{{ t.vencimento|data }}</span>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="excluir"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="voltar" value="{{ request.full_path }}"><button class="botao claro mini" title="Excluir">Excluir</button></form>
+  </div>
+  {% else %}<p class="suave pequeno" style="margin:0">Nada aqui.</p>{% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

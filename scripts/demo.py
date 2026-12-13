@@ -49,6 +49,31 @@ def main():
     z = gerar_zip_farmacia(80, fcnpj, fnome, taxa_erro=0.35, seed=12, compras=20, crt="1")
     r = processar_envio(con, ref, eid, None, "farmacia_2026.zip", z, empresa_id=fid, usar_ia=False)
     print(f"{fnome}: {r.total_notas} notas, {r.notas_criticas} críticas")
+    # 3.0: nicho, simulação e diagnóstico de cada empresa
+    import json
+    dados = {
+        "12345678000190": ("varejo", 180000, 60, 3.65, 7, 0, {"margem": 1, "cartao": 1, "vol": 1}),
+        "23456789000101": ("bebidas", 320000, 70, 3.65, 12, 0, {"b2b": 1, "sel": 1, "contr": 1}),
+        "34567890000112": ("mercado", 95000, 70, 2.5, 5, 35, {"margem": 1, "cartao": 1}),
+        fcnpj: ("farmacia", 140000, 65, 2, 6, 60, {"cartao": 1, "vol": 1}),
+    }
+    for cnpj, (nicho, fat, cp, pc, ii, red, diag) in dados.items():
+        con.execute("""UPDATE empresas SET nicho=?, faturamento=?, compras_pct=?, pis_cofins_pct=?, icms_iss_pct=?,
+                       reducao_pct=?, diagnostico=? WHERE escritorio_id=? AND cnpj=?""",
+                    (nicho, fat, cp, pc, ii, red, json.dumps(diag), eid, cnpj))
+    from datetime import date, timedelta
+    for i, (cnpj, titulo, dias) in enumerate([
+            ("23456789000101", "Mapear vinhos e destilados com Imposto Seletivo", -2),
+            ("12345678000190", "Revisar NCM e classificação do cadastro", 0),
+            ("34567890000112", "Mapear itens da cesta básica nacional", 3),
+            (fcnpj, "Separar perfumaria e medicamentos no cadastro", 6)]):
+        emp = con.execute("SELECT id FROM empresas WHERE escritorio_id=? AND cnpj=?", (eid, cnpj)).fetchone()
+        con.execute("INSERT INTO tarefas (escritorio_id, empresa_id, titulo, vencimento) VALUES (?,?,?,?)",
+                    (eid, emp[0], titulo, (date.today() + timedelta(days=dias)).isoformat()))
+    con.execute("INSERT INTO alertas (escritorio_id, tipo, titulo, mensagem, link) VALUES (?,?,?,?,?)",
+                (eid, "regra", "Novidades da versão 3.0",
+                 "Reforma por nicho, tarefas, radar de fornecedores, oportunidades de consultoria, ferramentas e o copiloto que cria tarefas.",
+                 "/oportunidades"))
     con.execute("INSERT INTO alertas (escritorio_id, tipo, titulo, mensagem, link) VALUES (?,?,?,?,?)",
                 (eid, "regra", "Bem-vindo à versão 2.0",
                  "Novas soluções: radar da lista de alíquota zero, recuperação do monofásico, créditos nas compras e o assistente.",

@@ -14,6 +14,7 @@
   </div>
 </div>
 <div class="acoes" style="margin:-.4rem 0 1rem">
+  <a class="botao mini" href="{{ url_for('gestao.reforma', eid=e.id) }}">Reforma e diagnóstico</a>
   <a class="botao claro mini" href="{{ url_for('web.produtos', eid=e.id) }}">Produtos</a>
   <a class="botao claro mini" href="{{ url_for('sol.compras', eid=e.id) }}">Créditos nas compras</a>
   <a class="botao claro mini" href="{{ url_for('sol.monofasico', eid=e.id) }}">Recuperação do monofásico</a>

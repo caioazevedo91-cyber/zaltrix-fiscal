@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Radar de fornecedores{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Radar de fornecedores</h1><p class="suave">Quem manda nota de compra com erro de IBS/CBS para as suas empresas e quanto crédito está em risco.</p></div></div>
+<div class="grade">
+  <div class="cartao destaque"><div class="numero">{{ tot.em_risco|brl }}</div><div class="rotulo">crédito em risco nas notas de entrada com erro</div></div>
+  <div class="cartao"><div class="numero">{{ tot.fornecedores }}</div><div class="rotulo">fornecedores</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ tot.com_erro }}</div><div class="rotulo">com notas erradas</div></div>
+</div>
+{% if rows %}
+<h2>Fornecedores</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Fornecedor</th><th class="esconde-celular">Empresas atendidas</th><th class="num">Notas</th><th class="num">Com erro</th><th class="num">Crédito em risco</th><th></th></tr></thead>
+  <tbody>{% for f in rows %}
+  <tr>
+    <td><b>{{ f.nome }}</b><br><span class="suave pequeno">{{ f.emit_cnpj|cnpj }}</span></td>
+    <td class="esconde-celular pequeno">{{ f.clientes }}</td>
+    <td class="num">{{ f.notas }}</td>
+    <td class="num">{% if f.erradas %}<span class="selo critico">{{ f.erradas }}</span>{% else %}0{% endif %}</td>
+    <td class="num">{{ f.em_risco|brl }}</td>
+    <td>{% if msgs.get(f.emit_cnpj) %}<a class="botao claro mini" href="{{ msgs[f.emit_cnpj].whatsapp }}" target="_blank" rel="noopener">Pedir correção</a>{% else %}<span class="selo ok">OK</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Envie as notas de compra (entrada) das empresas para ver o radar.</p><a class="botao" href="{{ url_for('web.enviar') }}">Enviar notas</a></div>
+{% endif %}
+{% endblock %}
