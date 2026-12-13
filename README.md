@@ -13,6 +13,9 @@ Sistema online (SaaS) da reforma tributária para escritórios de contabilidade 
 | Oportunidades | Serviços de consultoria indicados por empresa, honorários configuráveis, proposta pronta e o custo em horas da conferência manual |
 | Ferramentas | Simulação pelo SPED (EFD ICMS/IPI + EFD Contribuições), precificação com IBS/CBS por fora, Simples dentro ou fora do DAS e capital de giro do split payment |
 | Copiloto IA | Além de consultar, cria e conclui tarefas, mostra a reforma de cada empresa, fornecedores com erro e oportunidades |
+| Atualização automática | Todo dia sincroniza CST, cClassTrib, alíquota da CBS e versão da calculadora com a API de dados abertos da Receita Federal, reconfere as notas e avisa os escritórios; nada é apagado sem revisão |
+| Rotina do contador | Tarefas criadas sozinhas: pedir XML no começo do mês, cobrar quem está sem notas, fechar a conferência e enviar o relatório |
+| Radar da legislação | Toda semana a IA pesquisa Diário Oficial, Receita, Comitê Gestor, Senado e notas técnicas; a equipe aprova em Atualizações antes de avisar os clientes (precisa de ANTHROPIC_API_KEY) |
 
 ## O que já vinha da versão 2.1
 
@@ -103,3 +106,10 @@ Detalhes de cada regra em `docs/REGRAS.md`.
   - `app/assistente/` assistente de IA (ferramentas, motor, rotas); `app/conhecimento.py` e `app/data/conhecimento/` base de conhecimento
 - Segurança: senhas com hash, proteção CSRF, bloqueio após tentativas de login, XML lido sem entidades externas, isolamento por escritório em todas as consultas, limite de tamanho de envio.
 - Roteiro de crescimento: `docs/ESCALAR.md`.
+
+## Atualização automática
+
+- A rotina diária roda no primeiro acesso do dia e pelo endereço `/cron/diario`, chamado todo dia às 06:17 pelo GitHub Actions (`.github/workflows/rotina-diaria.yml`).
+- Fonte oficial: API de dados abertos da Calculadora de Tributos da Receita Federal (`CALCULADORA_URL`, padrão `https://piloto-cbs.tributos.gov.br/servico/calculadora-consumo/api`).
+- A tela **Atualizações** mostra a última sincronização, o histórico das regras e, para a equipe da plataforma, o que precisa de aprovação.
+- Para desligar: `ROTINA_AUTOMATICA=0`.

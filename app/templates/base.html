@@ -27,6 +27,7 @@
       <a href="{{ url_for('gestao.fornecedores') }}" class="{{ 'ativo' if ep == 'gestao.fornecedores' }}">Fornecedores</a>
       <a href="{{ url_for('gestao.oportunidades') }}" class="{{ 'ativo' if ep == 'gestao.oportunidades' }}">Oportunidades</a>
       <a href="{{ url_for('gestao.ferramentas') }}" class="{{ 'ativo' if ep == 'gestao.ferramentas' }}">Ferramentas</a>{% endif %}
+      <a href="{{ url_for('gestao.atualizacoes') }}" class="{{ 'ativo' if ep == 'gestao.atualizacoes' }}">Atualizações{% if atualizacoes_pendentes %}<span class="contador">{{ atualizacoes_pendentes }}</span>{% endif %}</a>
       <a href="{{ url_for('sol.alertas') }}" class="{{ 'ativo' if ep == 'sol.alertas' }}">Alertas{% if alertas_nao_lidos %}<span class="contador">{{ alertas_nao_lidos }}</span>{% endif %}</a>
       <a href="{{ url_for('assistente.pagina') }}" class="{{ 'ativo' if ep.startswith('assistente.') }}">Copiloto IA</a>
       <a href="{{ url_for('web.simulador') }}" class="{{ 'ativo' if ep == 'web.simulador' }}">Simulador</a>

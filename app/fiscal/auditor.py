@@ -166,7 +166,9 @@ def auditar(nota: Nota, ref: Referencia, ctx: Contexto | None = None) -> list[Ac
                 achados.append(Achado("R13", CRITICO,
                     f"O produto foi aprovado com CST {cst_ap} / cClassTrib {class_ap}, mas a nota saiu com {item.cst} / {item.cclasstrib}.",
                     "Atualize o cadastro do produto no emissor com a classificação aprovada.", n))
-        elif regra_ncm and item.cclasstrib and item.cclasstrib != regra_ncm.cclasstrib:
+        elif (regra_ncm and item.cclasstrib and item.cclasstrib != regra_ncm.cclasstrib
+              and not (getattr(ref.cclasstrib.get(item.cclasstrib), "reducao_pct", None) == 100
+                       and ref.na_lista_zero(ncm, item.ean, item.descricao) is not None)):
             achados.append(Achado("R14", ATENCAO,
                 f"Para o NCM {ncm} ({regra_ncm.grupo}) a sugestão é CST {regra_ncm.cst} / cClassTrib {regra_ncm.cclasstrib}; a nota usa {item.cst} / {item.cclasstrib}.",
                 "Revise a classificação do produto na tela Produtos.", n))

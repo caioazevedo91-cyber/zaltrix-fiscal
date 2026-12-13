@@ -66,6 +66,15 @@ def nicho_padrao(empresa) -> str:
 
 def config(escritorio) -> dict:
     cfg = dict(CONFIG_PADRAO)
+    try:  # alíquota oficial da CBS sincronizada com a Receita, quando já publicada
+        from flask import has_app_context
+        if has_app_context():
+            from .db import parametro
+            v = parametro("cbs_referencia")
+            if v:
+                cfg["cbs"] = float(v)
+    except Exception:
+        pass
     bruto = dict(escritorio).get("config") if escritorio is not None else None
     if bruto:
         try:

@@ -150,7 +150,7 @@ def gerar_nota_farmacia(numero: int, cnpj_emit: str, nome_emit: str, erro: str |
     itens = []
     for cod, desc, ncm, preco, ean, tipo in escolhidos:
         if tipo == "med":
-            cst, cclass, fator = "200", "200009", Decimal("0.4")
+            cst, cclass, fator = "200", "200032", Decimal("0.4")
             if erro == "med_sem_reducao":
                 cst, cclass, fator = "000", "000001", Decimal(1)
                 erro = "feito"
@@ -178,7 +178,7 @@ def gerar_nota_compra(numero: int, cnpj_fornecedor: str, nome_fornecedor: str, c
     itens = []
     for cod, desc, ncm, preco, ean, tipo in rnd.sample(PRODUTOS_FARMACIA, k=rnd.randint(3, 6)):
         fator = Decimal("0.4") if tipo == "med" else D0 if tipo == "zero" else Decimal(1)
-        cst, cclass = ("200", "200009") if tipo in ("med", "zero") else ("000", "000001")
+        cst, cclass = ("200", "200032") if tipo == "med" else ("200", "200009") if tipo == "zero" else ("000", "000001")
         itens.append({"cod": "D" + cod, "desc": desc, "ncm": ncm, "preco": (preco * Decimal("0.6")).quantize(Decimal("0.01")),
                       "qtd": Decimal(rnd.randint(10, 60)), "ean": ean, "cst": cst, "cclass": cclass,
                       "fator": fator, "p_cbs": Decimal("0.90")})

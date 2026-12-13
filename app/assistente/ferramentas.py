@@ -361,8 +361,16 @@ def oportunidades_consultoria(ctx, a):
     return {"oportunidades": out[:30], "total_geral": sum(x["total"] for x in out), "link": "/oportunidades"}
 
 
+def ultimas_atualizacoes(ctx, a):
+    rows = ctx.db.execute("""SELECT tipo, titulo, detalhe, fonte, link, criado_em FROM atualizacoes
+                             WHERE status IN ('aplicada','aprovada') ORDER BY id DESC LIMIT 15""").fetchall()
+    sinc = ctx.db.execute("SELECT valor FROM parametros WHERE chave='sincronizacao_em'").fetchone()
+    return {"ultima_sincronizacao_com_a_receita": sinc["valor"] if sinc else None,
+            "atualizacoes": [dict(r) for r in rows], "link": "/atualizacoes"}
+
+
 IMPLEMENTACOES = {f.__name__: f for f in (
-    reforma_empresa, listar_tarefas, criar_tarefa, concluir_tarefa, fornecedores_com_erro, oportunidades_consultoria,
+    ultimas_atualizacoes, reforma_empresa, listar_tarefas, criar_tarefa, concluir_tarefa, fornecedores_com_erro, oportunidades_consultoria,
     painel_escritorio, buscar_empresa, resumo_empresa, listar_notas, detalhar_nota, explicar_regra, buscar_produtos,
     sugerir_classificacao, consultar_base_conhecimento, estimar_recuperacao_monofasico, creditos_nas_compras,
     alertas_recentes, resumo_do_mes, simular_transicao, ultimos_envios, abrir_chamado)}
@@ -390,6 +398,7 @@ DEFINICOES = [
     {"name": "resumo_do_mes", "description": "Resumo do mês do escritório, pronto para enviar ao cliente.", "input_schema": _obj({"mes": {"type": "string", "description": "AAAA-MM"}})},
     {"name": "simular_transicao", "description": "Simula o imposto sobre consumo de 2026 a 2033.", "input_schema": _obj({"faturamento_mensal": {"type": "number"}, "compras_creditaveis_mensal": {"type": "number"}, "pis_cofins_pct": {"type": "number"}, "icms_iss_pct": {"type": "number"}, "cbs_ref_pct": {"type": "number"}, "ibs_ref_pct": {"type": "number"}, "reducao_media_pct": {"type": "number"}}, ["faturamento_mensal", "compras_creditaveis_mensal"])},
     {"name": "ultimos_envios", "description": "Últimos envios de notas, com arquivos que não puderam ser lidos.", "input_schema": _obj({})},
+    {"name": "ultimas_atualizacoes", "description": "Últimas mudanças de regras e de legislação aplicadas automaticamente (tabelas oficiais da Receita, alíquotas, novidades aprovadas) e a data da última sincronização.", "input_schema": _obj({})},
     {"name": "reforma_empresa", "description": "Reforma de uma empresa pelo nicho: tratamento do setor, risco, simulação 2033, diagnóstico, checklist pendente e serviços de consultoria indicados.", "input_schema": _obj({"empresa_id": _ID}, ["empresa_id"])},
     {"name": "listar_tarefas", "description": "Tarefas abertas (ou concluídas) do escritório, de todas as empresas ou de uma.", "input_schema": _obj({"empresa_id": _ID, "concluidas": {"type": "boolean"}, "limite": {"type": "integer"}})},
     {"name": "criar_tarefa", "description": "Cria uma tarefa para uma empresa. Use quando o contador pedir para criar, agendar ou lembrar algo. Para várias empresas, chame uma vez por empresa.", "input_schema": _obj({"empresa_id": _ID, "titulo": {"type": "string"}, "dias": {"type": "integer", "description": "Prazo em dias a partir de hoje"}}, ["empresa_id", "titulo"])},

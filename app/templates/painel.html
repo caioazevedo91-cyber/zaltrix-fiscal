@@ -21,6 +21,7 @@
   <div class="cartao"><div class="numero">{{ tot.pendentes|inteiro }}</div><div class="rotulo">produtos para revisar</div></div>
 </div>
 
+<p class="pequeno suave" style="margin:.6rem 0 0">Regras sincronizadas automaticamente com a Receita Federal · atualizadas em {{ regras_em|data }} · <a href="{{ url_for('gestao.atualizacoes') }}">ver atualizações</a></p>
 {% if oport %}
 <a class="cartao faixa-oport" href="{{ url_for('gestao.oportunidades') }}">
   <span><b>{{ oport|brl }} em consultoria de reforma indicada para a sua carteira</b><br><span class="suave pequeno">Veja os serviços que cada empresa precisa e envie a proposta pronta</span></span>

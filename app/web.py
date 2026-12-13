@@ -74,7 +74,8 @@ def painel():
     from .gestao import agenda, total_oportunidades
     return render_template("painel.html", empresas=empresas, tot=tot, lotes=lotes, saude=notas_saude,
                            dias=dias, faixa=saude.faixa, agenda=agenda(db, esc),
-                           oport=total_oportunidades(db, g.escritorio, empresas), hoje=datetime.now().date().isoformat())
+                           oport=total_oportunidades(db, g.escritorio, empresas), hoje=datetime.now().date().isoformat(),
+                           regras_em=parametro("regras_atualizadas_em"))
 
 
 # ---------------------------------------------------------------- empresas

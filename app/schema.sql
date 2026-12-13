@@ -236,3 +236,19 @@ CREATE TABLE IF NOT EXISTS tarefas (
     criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS ix_tarefas ON tarefas (escritorio_id, feito, vencimento);
+
+-- Histórico das atualizações automáticas (tabelas oficiais, calculadora, legislação, rotina)
+CREATE TABLE IF NOT EXISTS atualizacoes (
+    id INTEGER PRIMARY KEY,
+    tipo TEXT NOT NULL,            -- tabela, calculadora, lei, rotina
+    titulo TEXT NOT NULL,
+    detalhe TEXT,
+    fonte TEXT,
+    link TEXT,
+    status TEXT NOT NULL DEFAULT 'aplicada',   -- aplicada, pendente, aprovada, descartada
+    dados TEXT,
+    aprovado_por INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+    aprovado_em TEXT,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_atualizacoes ON atualizacoes (status, id);

@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "3.0.0"
+VERSAO = "3.1.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -49,8 +49,17 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(assistente_bp)
     app.register_blueprint(gestao_bp)
 
+    app.config.setdefault("ROTINA_AUTOMATICA", not app.config.get("TESTING")
+                          and os.environ.get("ROTINA_AUTOMATICA", "1") == "1")
+
     @app.before_request
     def antes():
+        if app.config["ROTINA_AUTOMATICA"] and request.endpoint not in ("static", "saude"):
+            try:
+                from .atualizacao import disparar_se_preciso
+                disparar_se_preciso(app)
+            except Exception:
+                app.logger.exception("Falha ao iniciar a rotina diária")
         carregar_usuario()
         if request.method == "POST" and not request.path.startswith("/api/"):
             enviado = request.form.get("csrf") or request.headers.get("X-CSRF")
@@ -75,6 +84,12 @@ def create_app(config: dict | None = None) -> Flask:
         return dbmod.get_db().execute("SELECT COUNT(*) FROM tarefas WHERE escritorio_id=? AND feito=0 AND vencimento<=date('now','localtime')",
                                       (g.escritorio["id"],)).fetchone()[0]
 
+    def _atualizacoes_pendentes():
+        u = g.get("usuario")
+        if not u or not u["superadmin"]:
+            return 0
+        return dbmod.get_db().execute("SELECT COUNT(*) FROM atualizacoes WHERE status='pendente'").fetchone()[0]
+
     @app.context_processor
     def contexto():
         if "csrf" not in session:
@@ -88,6 +103,7 @@ def create_app(config: dict | None = None) -> Flask:
             "alertas_nao_lidos": _nao_lidos(),
             "chamados_abertos": _chamados_abertos(),
             "tarefas_atrasadas": _tarefas_atrasadas(),
+            "atualizacoes_pendentes": _atualizacoes_pendentes(),
         }
 
     from .filtros import registrar_filtros
@@ -109,6 +125,12 @@ def create_app(config: dict | None = None) -> Flask:
         msgs = {413: "Arquivo grande demais. Divida o .zip em partes menores."}
         return render_template("erro.html", codigo=e.code,
                                mensagem=msgs.get(e.code) or getattr(e, "description", "")), e.code
+
+    @app.get("/cron/diario")
+    def cron_diario():
+        """Chamado todo dia pelo GitHub Actions: acorda o servidor e roda a rotina (no máximo uma vez por dia)."""
+        from .atualizacao import disparar_se_preciso
+        return {"rotina": disparar_se_preciso(app), "versao": VERSAO}
 
     @app.get("/saude")
     def saude():

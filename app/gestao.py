@@ -30,8 +30,9 @@ def _f(nome, padrao=0.0, minimo=0.0, maximo=1e12):
     return min(max(v, minimo), maximo)
 
 
-def criar_tarefa(db, escritorio_id, empresa_id, titulo, dias=3, chave=None, usuario_id=None):
-    if chave and db.execute("SELECT 1 FROM tarefas WHERE empresa_id=? AND chave=? AND feito=0",
+def criar_tarefa(db, escritorio_id, empresa_id, titulo, dias=3, chave=None, usuario_id=None, unica=False):
+    """unica=True: a chave só gera tarefa uma vez (rotinas mensais), mesmo que já tenha sido concluída."""
+    if chave and db.execute("SELECT 1 FROM tarefas WHERE empresa_id=? AND chave=?" + ("" if unica else " AND feito=0"),
                             (empresa_id, chave)).fetchone():
         return None
     venc = (date.today() + timedelta(days=int(dias))).isoformat()
@@ -210,10 +211,20 @@ def oportunidades():
     db = get_db()
     if request.method == "POST":
         cfg = _cfg()
+        try:
+            salvo = json.loads(g.escritorio["config"] or "{}")
+        except ValueError:
+            salvo = {}
+        padrao = nx.config(None)  # já com a alíquota oficial sincronizada
         for k in ("h1", "h2", "h3", "h4", "h5", "valor_hora", "min_nota", "cbs", "ibs"):
             if k in request.form:
-                cfg[k] = _f(k, cfg[k], 0, 1e7)
-        db.execute("UPDATE escritorios SET config=? WHERE id=?", (json.dumps(cfg), g.escritorio["id"]))
+                v = _f(k, cfg[k], 0, 1e7)
+                if k in ("cbs", "ibs") and abs(v - padrao[k]) < 1e-9:
+                    salvo.pop(k, None)  # igual ao oficial: continua acompanhando as atualizações
+                else:
+                    salvo[k] = v
+        cfg.update(salvo)
+        db.execute("UPDATE escritorios SET config=? WHERE id=?", (json.dumps(salvo), g.escritorio["id"]))
         registrar("config_reforma", json.dumps(cfg), g.escritorio["id"], g.usuario["id"])
         db.commit()
         flash("Valores salvos.", "ok")
@@ -349,3 +360,51 @@ def _aplicar_sped(db):
     registrar("sped_aplicado", cnpj, g.escritorio["id"], g.usuario["id"])
     db.commit()
     return redirect(url_for("gestao.reforma", eid=eid))
+
+
+# ------------------------------------------------------------- atualizações automáticas
+@bp.route("/atualizacoes", methods=["GET", "POST"])
+@login_obrigatorio
+def atualizacoes():
+    from flask import current_app
+    from .alertas import criar_alerta
+    from .atualizacao import disparar_se_preciso
+    from .db import parametro
+    db = get_db()
+    admin = bool(g.usuario["superadmin"])
+    if request.method == "POST":
+        if not admin:
+            abort(403, "Somente a equipe da plataforma aprova atualizações.")
+        acao = request.form.get("acao")
+        if acao == "rodar":
+            r = disparar_se_preciso(current_app._get_current_object(), forcar=True)
+            flash("Rotina iniciada: sincronização com a Receita, reconferência, tarefas e radar da legislação. "
+                  "Atualize a página em alguns segundos." if r == "iniciada" else "A rotina já está rodando.", "ok")
+        else:
+            aid = request.form.get("id", type=int)
+            item = db.execute("SELECT * FROM atualizacoes WHERE id=?", (aid,)).fetchone()
+            if item and acao == "aprovar":
+                db.execute("UPDATE atualizacoes SET status='aprovada', aprovado_por=?, aprovado_em=datetime('now') WHERE id=?",
+                           (g.usuario["id"], aid))
+                if item["tipo"] == "lei":
+                    for e in db.execute("SELECT id FROM escritorios").fetchall():
+                        criar_alerta(db, e["id"], "regra", "Novidade da reforma: " + item["titulo"][:150],
+                                     (item["detalhe"] or "") + (f" Fonte: {item['fonte']}." if item["fonte"] else ""),
+                                     "/atualizacoes")
+                registrar("aprovar_atualizacao", item["titulo"], None, g.usuario["id"])
+                flash("Aprovada" + (" e enviada a todos os escritórios." if item["tipo"] == "lei" else "."), "ok")
+            elif item and acao == "descartar":
+                db.execute("UPDATE atualizacoes SET status='descartada', aprovado_por=?, aprovado_em=datetime('now') WHERE id=?",
+                           (g.usuario["id"], aid))
+                flash("Descartada.", "ok")
+        db.commit()
+        return redirect(url_for("gestao.atualizacoes"))
+    novidades = db.execute("SELECT * FROM atualizacoes WHERE tipo='lei' AND status='aprovada' ORDER BY id DESC LIMIT 30").fetchall()
+    historico = db.execute("""SELECT * FROM atualizacoes WHERE tipo!='lei' AND status IN ('aplicada','aprovada')
+                              ORDER BY id DESC LIMIT 60""").fetchall()
+    pendentes = db.execute("SELECT * FROM atualizacoes WHERE status='pendente' ORDER BY id DESC").fetchall() if admin else []
+    info = {k: parametro(k) for k in ("sincronizacao_em", "sincronizacao_status", "sincronizacao_erros", "regras_atualizadas_em",
+                                      "calculadora_versao", "rotina_em", "radar_em", "cbs_referencia")}
+    import os
+    return render_template("atualizacoes.html", novidades=novidades, historico=historico, pendentes=pendentes, info=info,
+                           admin=admin, tem_ia=bool(os.environ.get("ANTHROPIC_API_KEY")))

@@ -78,6 +78,13 @@ def inicializar(caminho: str):
     _migrar(con)
     if con.execute("SELECT COUNT(*) FROM ref_cst").fetchone()[0] == 0:
         carregar_referencias_padrao(con)
+    # 3.0: medicamentos com redução de 60% usam o cClassTrib 200032 (200009 é a alíquota zero na tabela oficial)
+    if not con.execute("SELECT 1 FROM ref_cclasstrib WHERE cclasstrib='200032'").fetchone():
+        con.execute("INSERT INTO ref_cclasstrib (cclasstrib, cst, descricao, reducao_pct, validado) VALUES "
+                    "('200032','200','Fornecimento dos medicamentos registrados na Anvisa ou produzidos por farmácias de manipulação - redução de 60%',60,'N')")
+        con.execute("UPDATE ref_cclasstrib SET descricao='Fornecimento dos medicamentos registrados na Anvisa (alíquota zero)', "
+                    "reducao_pct=100 WHERE cclasstrib='200009'")
+        con.execute("UPDATE ref_ncm SET cclasstrib='200032' WHERE cclasstrib='200009' AND ncm_prefixo IN ('3003','3004')")
     if con.execute("SELECT COUNT(*) FROM ref_monofasico").fetchone()[0] == 0:
         carregar_tabelas_farmacia(con)
     from .conhecimento import carregar_artigos_padrao

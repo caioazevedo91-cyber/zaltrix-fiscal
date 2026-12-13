@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block titulo %}Atualizações automáticas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Atualizações automáticas</h1>
+    <p class="suave">Todo dia o sistema confere a fonte oficial da Receita Federal, atualiza as regras, reconfere as notas e prepara as tarefas do escritório. Você não precisa fazer nada.</p>
+  </div>
+  {% if admin %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="rodar"><button class="botao">Rodar agora</button></form>{% endif %}
+</div>
+
+<div class="grade">
+  <div class="cartao destaque">
+    <div class="rotulo">Regras atualizadas em</div>
+    <div class="numero">{{ info.regras_atualizadas_em|data }}</div>
+    <div class="rotulo">tabelas de CST, cClassTrib e alíquotas</div>
+  </div>
+  <div class="cartao">
+    <div class="numero {{ {'ok':'verde','parcial':'amarelo','erro':'vermelho'}.get(info.sincronizacao_status, '') }}">{{ {'ok':'Em dia','parcial':'Parcial','erro':'Sem conexão'}.get(info.sincronizacao_status, 'Aguardando') }}</div>
+    <div class="rotulo">última sincronização com a Receita: {{ info.sincronizacao_em[8:10] ~ '/' ~ info.sincronizacao_em[5:7] ~ ' ' ~ info.sincronizacao_em[11:] if info.sincronizacao_em else 'ainda não rodou' }}</div>
+  </div>
+  <div class="cartao">
+    <div class="numero">{{ info.calculadora_versao or '-' }}</div>
+    <div class="rotulo">versão da calculadora oficial</div>
+  </div>
+  <div class="cartao">
+    <div class="numero">{{ info.cbs_referencia|replace('.', ',') ~ '%' if info.cbs_referencia else 'A publicar' }}</div>
+    <div class="rotulo">alíquota oficial da CBS</div>
+  </div>
+</div>
+{% if admin and info.sincronizacao_erros %}<p class="suave pequeno">Detalhes da última sincronização: {{ info.sincronizacao_erros }}</p>{% endif %}
+
+<h2>O que roda sozinho</h2>
+<div class="modulos">
+  <div class="modulo"><b>Tabelas oficiais (todo dia)</b>CST, cClassTrib, alíquota da CBS e versão da calculadora, direto da API de dados abertos da Receita Federal.</div>
+  <div class="modulo"><b>Reconferência das notas</b>Quando uma regra muda, as notas recentes são conferidas de novo e o escritório é avisado do que mudou.</div>
+  <div class="modulo"><b>Tarefas do mês</b>Pedir os XML no começo do mês, cobrar quem está sem notas, fechar a conferência e enviar o relatório.</div>
+  <div class="modulo"><b>Tarefas de correção</b>Notas com erro crítico viram tarefa na hora, e a tarefa fecha sozinha quando os erros acabam.</div>
+  <div class="modulo"><b>Radar da legislação (toda semana)</b>{% if tem_ia %}A IA pesquisa Diário Oficial, Receita, Comitê Gestor, Senado e notas técnicas; a equipe aprova antes de avisar.{% else %}Liga quando a chave de IA estiver configurada.{% endif %}</div>
+  <div class="modulo"><b>Avisos</b>Cada mudança aparece aqui e na central de alertas, e vai para o WhatsApp ou CRM pelo webhook do escritório.</div>
+</div>
+
+{% if admin and pendentes %}
+<h2>Para aprovar <span class="selo atencao">{{ pendentes|length }}</span></h2>
+{% for p in pendentes %}
+<div class="cartao" style="margin-bottom:.6rem">
+  <b>{{ p.titulo }}</b> <span class="selo neutro">{{ {'lei':'legislação','tabela':'tabela'}.get(p.tipo, p.tipo) }}</span>
+  <p style="margin:.3rem 0">{{ p.detalhe }}</p>
+  <p class="pequeno suave">{{ p.fonte }}{% if p.link %} · <a href="{{ p.link }}" target="_blank" rel="noopener">abrir fonte</a>{% endif %} · {{ p.criado_em|data }}</p>
+  <div class="acoes">
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="aprovar"><input type="hidden" name="id" value="{{ p.id }}"><button class="botao verde mini">{{ 'Aprovar e avisar os escritórios' if p.tipo == 'lei' else 'Marcar como revisado' }}</button></form>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="descartar"><input type="hidden" name="id" value="{{ p.id }}"><button class="botao claro mini">Descartar</button></form>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>Novidades da reforma</h2>
+{% for n in novidades %}
+<div class="cartao" style="margin-bottom:.6rem">
+  <b>{{ n.titulo }}</b>
+  <p style="margin:.3rem 0">{{ n.detalhe }}</p>
+  <p class="pequeno suave">{{ n.fonte }}{% if n.link %} · <a href="{{ n.link }}" target="_blank" rel="noopener">abrir fonte</a>{% endif %} · {{ n.criado_em|data }}</p>
+</div>
+{% else %}<div class="cartao"><p class="suave" style="margin:0">Nenhuma novidade aprovada ainda.</p></div>{% endfor %}
+
+<h2>Histórico das regras</h2>
+{% if historico %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Data</th><th>O que mudou</th><th class="esconde-celular">Fonte</th></tr></thead>
+  <tbody>{% for h in historico %}<tr><td>{{ h.criado_em|data }}</td><td><b>{{ h.titulo }}</b><br><span class="pequeno suave">{{ h.detalhe }}</span></td><td class="esconde-celular pequeno">{{ h.fonte }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<div class="cartao"><p class="suave" style="margin:0">As mudanças aparecem aqui assim que a fonte oficial publicar algo novo.</p></div>{% endif %}
+{% endblock %}
