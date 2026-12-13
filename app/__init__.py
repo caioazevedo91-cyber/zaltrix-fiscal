@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "3.1.0"
+VERSAO = "3.2.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -115,6 +115,18 @@ def create_app(config: dict | None = None) -> Flask:
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
         return resp
+
+    @app.get("/sw.js")
+    def service_worker():
+        resp = app.send_static_file("sw.js")
+        resp.headers["Service-Worker-Allowed"] = "/"
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    @app.get("/offline")
+    def offline():
+        from flask import render_template
+        return render_template("offline.html")
 
     @app.errorhandler(400)
     @app.errorhandler(403)

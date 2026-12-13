@@ -1,14 +1,52 @@
 {
   "name": "Zaltrix Fiscal",
   "short_name": "Zaltrix Fiscal",
-  "description": "Auditoria de IBS e CBS das notas fiscais",
+  "description": "Conferência de IBS e CBS das notas fiscais para escritórios de contabilidade",
   "start_url": "/painel",
   "display": "standalone",
   "background_color": "#f5f7fa",
   "theme_color": "#12355b",
   "lang": "pt-BR",
   "icons": [
-    {"src": "/static/icone-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "/static/icone-512.png", "sizes": "512x512", "type": "image/png"}
+    {
+      "src": "/static/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/painel",
+  "scope": "/",
+  "orientation": "portrait",
+  "categories": [
+    "business",
+    "finance",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Enviar notas",
+      "url": "/enviar"
+    },
+    {
+      "name": "Tarefas",
+      "url": "/tarefas"
+    },
+    {
+      "name": "Copiloto IA",
+      "url": "/assistente"
+    }
   ]
 }

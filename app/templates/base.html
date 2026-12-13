@@ -2,12 +2,16 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block titulo %}{{ nome_produto }}{% endblock %} · {{ nome_produto }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <link rel="icon" href="{{ url_for('static', filename='icone-192.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icone-192.png') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ nome_produto }}">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="{{ (escritorio.cor if escritorio and escritorio.cor) or '#12355b' }}">
   {% if escritorio and escritorio.cor %}<style>:root { --azul: {{ escritorio.cor }}; --azul-2: {{ escritorio.cor }}; }</style>{% endif %}
 </head>
@@ -35,11 +39,29 @@
       {% if usuario.superadmin %}<a href="{{ url_for('admin.inicio') }}" class="{{ 'ativo' if ep.startswith('admin.') }}">Administração{% if chamados_abertos %}<span class="contador" title="Chamados abertos">{{ chamados_abertos }}</span>{% endif %}</a>{% endif %}
     </nav>
     <div class="conta">
+      <button type="button" class="instalar-app" hidden>Instalar app</button>
       <span class="esconde-celular">{{ escritorio.nome }}</span>
       <form method="post" action="{{ url_for('auth.sair') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button>Sair</button></form>
     </div>
   </div>
 </header>
+{% set ep = request.endpoint or '' %}
+<nav class="barra-celular" aria-label="Menu principal">
+  <a href="{{ url_for('web.painel') }}" class="{{ 'ativo' if ep in ('web.painel','web.empresa','web.nota','web.produtos') }}"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>{{ 'Empresa' if g.empresa_restrita else 'Painel' }}</a>
+  <a href="{{ url_for('web.enviar') }}" class="{{ 'ativo' if ep in ('web.enviar','web.lote') }}"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-5 5m5-5l5 5M4 20h16"/></svg>Enviar</a>
+  {% if not g.empresa_restrita %}<a href="{{ url_for('gestao.tarefas') }}" class="{{ 'ativo' if ep == 'gestao.tarefas' }}"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/></svg>Tarefas{% if tarefas_atrasadas %}<span class="contador">{{ tarefas_atrasadas }}</span>{% endif %}</a>{% endif %}
+  <a href="{{ url_for('sol.alertas') }}" class="{{ 'ativo' if ep == 'sol.alertas' }}"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>Alertas{% if alertas_nao_lidos %}<span class="contador">{{ alertas_nao_lidos }}</span>{% endif %}</a>
+  <button type="button" class="abrir-mais"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Mais</button>
+</nav>
+<div class="folha-mais" hidden>
+  <div class="folha-fundo"></div>
+  <div class="folha">
+    <div class="folha-topo"><b>{{ escritorio.nome }}</b><button type="button" class="fechar-mais" aria-label="Fechar">✕</button></div>
+    <div class="folha-links"></div>
+    <button type="button" class="botao verde instalar-app" hidden style="width:100%;justify-content:center;margin-top:.8rem">Instalar o app no celular</button>
+    <p class="dica-ios pequeno suave" hidden>No iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</p>
+  </div>
+</div>
 {% endif %}
 {% block fora %}
 <main>
@@ -54,6 +76,7 @@
 {% with classe='flutuante' %}{% include "_assistente.html" %}{% endwith %}
 {% endblock %}
 <script src="{{ url_for('static', filename='assistente.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='celular.js') }}"></script>
 <footer>{% if escritorio and (escritorio.nome_exibicao or escritorio.logo) %}Tecnologia {{ nome_produto }} · {% endif %}{{ nome_produto }} v{{ versao }} · As regras seguem a LC 214/2025 e as notas técnicas vigentes; confira sempre com o contador responsável.</footer>
 </body>
 </html>
