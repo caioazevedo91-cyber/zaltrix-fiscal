@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block titulo %}Soluções por nicho{% endblock %}
+{% block titulo %}Soluções por setor{% endblock %}
 {% block conteudo %}
 {% if not usuario %}<p><a class="marca" style="color:var(--azul)" href="{{ url_for('web.inicio') }}">Zaltrix <span style="color:var(--verde)">Fiscal</span></a></p>{% endif %}
 <div class="cabecalho">
   <div>
-    <h1>O que o Zaltrix faz em cada empresa</h1>
-    <p class="suave">{{ lista|length }} nichos, cada um com a regra da reforma, as dores do empresário, as soluções do sistema, as automações com IA e o checklist do contador.</p>
+    <h1>Soluções por setor</h1>
+    <p class="suave">O que o Zaltrix faz em cada empresa: {{ lista|length }} setores, cada um com a regra da reforma, as dores do empresário, as soluções do sistema, as automações com IA e o checklist do contador.</p>
   </div>
   {% if not usuario %}<div class="acoes"><a class="botao" href="{{ url_for('auth.cadastrar') }}">Testar grátis</a></div>{% endif %}
 </div>
@@ -70,11 +70,11 @@
   </div>
   {% if usuario and not g.empresa_restrita %}
   <div class="cartao">
-    <h2 style="margin-top:0">Empresas da sua carteira neste nicho</h2>
+    <h2 style="margin-top:0">Empresas da sua carteira neste setor</h2>
     {% for e in carteira %}<p><a href="{{ url_for('gestao.reforma', eid=e.id) }}"><b>{{ e.razao_social }}</b></a><br><span class="pequeno suave">{{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}</span></p>
-    {% else %}<p class="suave">Nenhuma empresa deste nicho ainda. Defina o nicho em <b>Reforma e diagnóstico</b> de cada empresa.</p>{% endfor %}
+    {% else %}<p class="suave">Nenhuma empresa deste setor ainda. Defina o setor em <b>Reforma e diagnóstico</b> de cada empresa.</p>{% endfor %}
   </div>
   {% endif %}
 </div>
-<p class="suave pequeno" style="margin-top:1rem">Resumos da LC 214/2025 e alterações para orientar o contador; cada regra deve ser validada pelo especialista. Estimativas com CBS e IBS de referência e valores típicos do nicho.</p>
+<p class="suave pequeno" style="margin-top:1rem">Resumos da LC 214/2025 e alterações para orientar o contador; cada regra deve ser validada pelo especialista. Estimativas com CBS e IBS de referência e valores típicos do setor.</p>
 {% endblock %}

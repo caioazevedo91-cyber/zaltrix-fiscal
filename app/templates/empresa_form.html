@@ -21,7 +21,7 @@
         </select>
       </div>
       <div>
-        <label for="nicho">Nicho</label>
+        <label for="nicho">Setor</label>
         <select id="nicho" name="nicho">
           {% for x in nichos %}<option value="{{ x.id }}" {{ 'selected' if (d.nicho or ('farmacia' if d.segmento == 'farmacia' else 'varejo')) == x.id }}>{{ x.nome }}</option>{% endfor %}
         </select>

@@ -97,7 +97,7 @@ def reforma(eid):
             n = nx.nicho(request.form.get("nicho"))
             db.execute("""UPDATE empresas SET nicho=?, compras_pct=?, pis_cofins_pct=?, icms_iss_pct=?, reducao_pct=?
                           WHERE id=?""", (n["id"], n["compras"], n["pis_cofins"], n["icms_iss"], n["reducao"], eid))
-            flash("Valores típicos do nicho aplicados.", "ok")
+            flash("Valores típicos do setor aplicados.", "ok")
         db.commit()
         return redirect(url_for("gestao.reforma", eid=eid) + "#" + (acao or ""))
     cfg = _cfg()
@@ -243,6 +243,7 @@ ABAS = [("sped", "Simulação pelo SPED"), ("preco", "Precificação"), ("simple
 
 
 # ------------------------------------------------------------- nichos (página de apresentação)
+@bp.get("/setores")
 @bp.get("/nichos")
 def nichos():
     """O que o Zaltrix faz em cada tipo de empresa. Aberta também sem login, para apresentar a contadores."""
@@ -338,7 +339,7 @@ def _aplicar_sped(db):
         eid = db.execute("INSERT INTO empresas (escritorio_id, cnpj, razao_social, regime, uf) VALUES (?,?,?,?,?)",
                          (g.escritorio["id"], cnpj, (request.form.get("nome") or "Empresa")[:200], regime,
                           (request.form.get("uf") or "")[:2].upper())).lastrowid
-        flash("Empresa cadastrada pelo SPED. Confira o nicho e o regime.", "ok")
+        flash("Empresa cadastrada pelo SPED. Confira o setor e o regime.", "ok")
     else:
         eid = e["id"]
         flash("Simulação atualizada com o SPED.", "ok")

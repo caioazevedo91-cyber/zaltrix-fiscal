@@ -1,12 +1,12 @@
 # Zaltrix Fiscal 3.0
 
-Sistema online (SaaS) da reforma tributária para escritórios de contabilidade e empresas de qualquer nicho: audita o IBS e a CBS das notas fiscais (NF-e e NFC-e), organiza a rotina do contador e mostra a receita de consultoria que cada cliente pode gerar, com um copiloto de IA que consulta a carteira e cria tarefas.
+Sistema online (SaaS) da reforma tributária para escritórios de contabilidade e empresas de qualquer setor: audita o IBS e a CBS das notas fiscais (NF-e e NFC-e), organiza a rotina do contador e mostra a receita de consultoria que cada cliente pode gerar, com um copiloto de IA que consulta a carteira e cria tarefas.
 
 ## Novidades da versão 3.0
 
 | Módulo | O que faz |
 | --- | --- |
-| Reforma por nicho | 22 nichos (comércio, supermercado, posto, restaurante, hotelaria, indústria, distribuidora, serviços, profissionais liberais, saúde, educação, construção, imobiliária, transporte, agro, e-commerce, academia, beleza, oficina, tecnologia, bebidas, farmácia) com tratamento na reforma, dores, soluções, automações e checklist do contador |
+| Soluções por setor | 22 setores (comércio, supermercado, posto, restaurante, hotelaria, indústria, distribuidora, serviços, profissionais liberais, saúde, educação, construção, imobiliária, transporte, agro, e-commerce, academia, beleza, oficina, tecnologia, bebidas, farmácia) com tratamento na reforma, dores, soluções, automações e checklist do contador |
 | Reforma e diagnóstico da empresa | Simulação 2026–2033, risco de 0 a 100, diagnóstico, checklist, tarefas e mensagem pronta para o WhatsApp do cliente |
 | Tarefas | Rotina do escritório por empresa; o sistema cria e fecha sozinho a tarefa de corrigir notas com erro crítico |
 | Radar de fornecedores | Fornecedores que mandam nota de compra errada para toda a carteira, crédito em risco e pedido de correção pronto |

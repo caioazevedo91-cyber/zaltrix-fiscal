@@ -44,7 +44,7 @@
     <form method="post">
       <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="dados">
       <div class="linha-form">
-        <div><label>Nicho</label><select name="nicho">{% for x in nichos %}<option value="{{ x.id }}" {{ 'selected' if x.id == n.id }}>{{ x.nome }}</option>{% endfor %}</select></div>
+        <div><label>Setor</label><select name="nicho">{% for x in nichos %}<option value="{{ x.id }}" {{ 'selected' if x.id == n.id }}>{{ x.nome }}</option>{% endfor %}</select></div>
         <div><label>Celular (WhatsApp)</label><input type="text" name="telefone" value="{{ d.telefone }}" inputmode="tel" placeholder="DDD + número"></div>
         <div><label>Faturamento mensal (R$)</label><input type="number" step="0.01" name="faturamento" value="{{ d.faturamento }}"></div>
         <div><label>Compras com crédito (% do faturamento)</label><input type="number" step="0.1" name="compras_pct" value="{{ d.compras_pct }}"></div>
