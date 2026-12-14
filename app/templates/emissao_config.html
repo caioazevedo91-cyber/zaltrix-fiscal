@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block titulo %}Configurar emissão{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> › <a href="{{ url_for('emissao.lista', eid=e.id) }}">Notas emitidas</a> ›</p>
+<h1>Configurar emissão</h1>
+<p class="suave">CNPJ {{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}{% if e.uf %} · {{ e.uf }}{% else %} · <b style="color:var(--vermelho)">sem UF cadastrada</b> (<a href="{{ url_for('web.empresa_editar', eid=e.id) }}">editar empresa</a>){% endif %}</p>
+
+<div class="cartao" style="margin-bottom:1rem">
+  <h3 style="margin-top:0">Como ligar a emissão (uma vez por empresa)</h3>
+  <ol style="margin:.3rem 0 0 1.1rem;padding:0;line-height:1.6">
+    <li>Crie uma conta em <a href="https://focusnfe.com.br" target="_blank" rel="noopener">focusnfe.com.br</a> e cadastre a empresa (CNPJ {{ e.cnpj|cnpj }}).</li>
+    <li>No painel da Focus, envie o <b>certificado digital A1</b> (.pfx) da empresa e a senha dele. Para NFC-e, informe também o <b>CSC</b> (código do consumidor, pedido na SEFAZ do estado).</li>
+    <li>Copie o <b>token de homologação</b> e o <b>token de produção</b> que aparecem no painel e cole abaixo.</li>
+    <li>Escolha <b>Homologação</b>, emita uma nota de teste e confira. Deu certo? Mude para <b>Produção</b>.</li>
+  </ol>
+  <p class="pequeno suave" style="margin-bottom:0">Enquanto não houver token, a empresa fica no modo <b>Simulação</b>: o sistema calcula e confere a nota, mas não envia para a SEFAZ.</p>
+</div>
+
+<form method="post" class="cartao" style="max-width:820px">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <h3 style="margin-top:0">Ambiente e acesso</h3>
+  <label for="ambiente">Ambiente</label>
+  <select id="ambiente" name="ambiente">
+    {% for k, v in ambientes.items() %}<option value="{{ k }}" {{ 'selected' if cfg.ambiente == k }}>{{ v }}</option>{% endfor %}
+  </select>
+  <div class="linha-form">
+    <div>
+      <label for="token_homologacao">Token de homologação (Focus NFe)</label>
+      <input type="password" id="token_homologacao" name="token_homologacao" autocomplete="off"
+             placeholder="{{ mascarar(cfg.token_homologacao) or 'cole aqui' }}">
+    </div>
+    <div>
+      <label for="token_producao">Token de produção (Focus NFe)</label>
+      <input type="password" id="token_producao" name="token_producao" autocomplete="off"
+             placeholder="{{ mascarar(cfg.token_producao) or 'cole aqui' }}">
+    </div>
+  </div>
+  <p class="pequeno suave">Deixe em branco para manter o token já salvo. Por segurança, o token nunca aparece inteiro.
+  {% if cfg.token_homologacao or cfg.token_producao %}<label style="display:inline;font-weight:400"><input type="checkbox" name="apagar_tokens" value="1"> apagar os tokens e voltar para simulação</label>{% endif %}</p>
+
+  <h3>Padrões das notas</h3>
+  <div class="linha-form">
+    <div>
+      <label for="modelo">Tipo de nota mais usado</label>
+      <select id="modelo" name="modelo">
+        <option value="55" {{ 'selected' if cfg.modelo == '55' }}>NF-e (venda para empresas ou com entrega)</option>
+        <option value="65" {{ 'selected' if cfg.modelo == '65' }}>NFC-e (cupom do balcão)</option>
+      </select>
+    </div>
+    <div><label for="natureza_operacao">Natureza da operação</label>
+      <input id="natureza_operacao" name="natureza_operacao" value="{{ cfg.natureza_operacao }}" maxlength="60"></div>
+    <div><label for="cfop">CFOP padrão (dentro do estado)</label>
+      <input id="cfop" name="cfop" value="{{ cfg.cfop }}" maxlength="4" inputmode="numeric">
+      <span class="pequeno suave">Para outro estado o sistema troca o 5 por 6.</span></div>
+  </div>
+  <div class="linha-form">
+    <div><label for="icms_situacao">ICMS ({{ 'CSOSN' if e.regime == 'simples' else 'CST' }})</label>
+      <select id="icms_situacao" name="icms_situacao">{% for k, v in icms.items() %}<option value="{{ k }}" {{ 'selected' if cfg.icms_situacao == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label for="icms_aliquota">Alíquota do ICMS (%)</label>
+      <input id="icms_aliquota" name="icms_aliquota" value="{{ cfg.icms_aliquota }}" inputmode="decimal"></div>
+    <div><label for="icms_origem">Origem da mercadoria</label>
+      <select id="icms_origem" name="icms_origem">
+        {% for k, v in [('0','0 - Nacional'),('1','1 - Importação direta'),('2','2 - Importada, comprada no Brasil')] %}<option value="{{ k }}" {{ 'selected' if cfg.icms_origem == k }}>{{ v }}</option>{% endfor %}
+      </select></div>
+  </div>
+  <div class="linha-form">
+    <div><label for="pis_situacao">CST do PIS</label><input id="pis_situacao" name="pis_situacao" value="{{ cfg.pis_situacao }}" maxlength="2"></div>
+    <div><label for="pis_aliquota">Alíquota do PIS (%)</label><input id="pis_aliquota" name="pis_aliquota" value="{{ cfg.pis_aliquota }}"></div>
+    <div><label for="cofins_situacao">CST da Cofins</label><input id="cofins_situacao" name="cofins_situacao" value="{{ cfg.cofins_situacao }}" maxlength="2"></div>
+    <div><label for="cofins_aliquota">Alíquota da Cofins (%)</label><input id="cofins_aliquota" name="cofins_aliquota" value="{{ cfg.cofins_aliquota }}"></div>
+  </div>
+  <div class="linha-form">
+    <div><label for="forma_pagamento">Forma de pagamento padrão</label>
+      <select id="forma_pagamento" name="forma_pagamento">{% for k, v in formas.items() %}<option value="{{ k }}" {{ 'selected' if cfg.forma_pagamento == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label for="presenca_comprador">Como o cliente compra</label>
+      <select id="presenca_comprador" name="presenca_comprador">
+        {% for k, v in [('1','Na loja (presencial)'),('2','Pela internet'),('3','Por telefone'),('4','Entrega em domicílio'),('9','Outros')] %}<option value="{{ k }}" {{ 'selected' if cfg.presenca_comprador == k }}>{{ v }}</option>{% endfor %}
+      </select></div>
+  </div>
+  <label style="font-weight:400;margin-top:.8rem"><input type="checkbox" name="informar_ibscbs" value="1" {{ 'checked' if cfg.informar_ibscbs or e.regime != 'simples' }} {{ 'disabled' if e.regime != 'simples' }}>
+    Informar IBS/CBS nas notas{% if e.regime == 'simples' %} (no Simples Nacional é opcional em 2026){% else %} (obrigatório para o regime regular){% endif %}</label>
+  <label for="informacoes_adicionais">Texto que sai em todas as notas (opcional)</label>
+  <textarea id="informacoes_adicionais" name="informacoes_adicionais" rows="2" maxlength="2000">{{ cfg.informacoes_adicionais }}</textarea>
+  <p class="pequeno suave">Confirme os padrões de ICMS, PIS e Cofins com o contador responsável. O IBS/CBS de cada produto vem da classificação aprovada na tela Produtos.</p>
+  <p class="acoes" style="margin-top:1rem"><button class="botao">Salvar configuração</button>
+    <a class="botao claro" href="{{ url_for('emissao.lista', eid=e.id) }}">Voltar</a></p>
+</form>
+
+{% if cfg.token_homologacao or cfg.token_producao %}
+<div class="cartao" style="max-width:820px;margin-top:1rem">
+  <h3 style="margin-top:0">Testar a conexão</h3>
+  <div class="acoes">
+  {% if cfg.token_homologacao %}<form method="post" action="{{ url_for('emissao.testar_conexao', eid=e.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="ambiente" value="homologacao"><button class="botao claro mini">Testar homologação</button></form>{% endif %}
+  {% if cfg.token_producao %}<form method="post" action="{{ url_for('emissao.testar_conexao', eid=e.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="ambiente" value="producao"><button class="botao claro mini">Testar produção</button></form>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

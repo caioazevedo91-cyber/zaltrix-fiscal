@@ -113,3 +113,14 @@ Detalhes de cada regra em `docs/REGRAS.md`.
 - Fonte oficial: API de dados abertos da Calculadora de Tributos da Receita Federal (`CALCULADORA_URL`, padrão `https://piloto-cbs.tributos.gov.br/servico/calculadora-consumo/api`).
 - A tela **Atualizações** mostra a última sincronização, o histórico das regras e, para a equipe da plataforma, o que precisa de aprovação.
 - Para desligar: `ROTINA_AUTOMATICA=0`.
+
+
+## Emissão de NF-e e NFC-e (versão 4.0)
+
+Menu **Emitir nota**. O sistema calcula IBS/CBS item a item (classificação aprovada ou sugerida pelo NCM),
+confere a nota com as regras da auditoria antes de transmitir e envia à SEFAZ pela API da **Focus NFe**.
+
+- Cada empresa: conta na Focus NFe com o certificado A1 (e o CSC, para NFC-e); tokens colados em *Configurar emissão*.
+- Ambientes: simulação (sem token), homologação (teste) e produção.
+- Autorizada em produção: o XML oficial entra na auditoria como nota de saída. Cancelamento e carta de correção na tela da nota.
+- Código: `app/emissao.py` (cálculo, prévia, cliente Focus) e `app/web_emissao.py` (telas).

@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block titulo %}Nova nota · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<style>
+  .itens-lista .item-linha { display: grid; gap: .5rem; grid-template-columns: minmax(0,1.1fr) minmax(0,2.4fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.6fr) auto;
+    align-items: end; padding: .6rem 0; border-bottom: 1px solid var(--linha); }
+  .itens-lista label { font-size: .75rem; margin: 0 0 .15rem; }
+  .itens-lista input, .itens-lista select { padding: .4rem .45rem; width: 100%; min-width: 0; box-sizing: border-box; }
+  .remover-item { background: none; border: 1px solid var(--linha); border-radius: 8px; cursor: pointer; padding: .35rem .6rem; color: var(--vermelho); }
+  .so-nfe[hidden] { display: none; }
+  .totais-emissao { display: flex; gap: 1.2rem; flex-wrap: wrap; justify-content: flex-end; font-size: .95rem; margin-top: .6rem; }
+  .totais-emissao b { font-size: 1.15rem; }
+  @media (max-width: 900px) {
+    .itens-lista .item-linha { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    .itens-lista .item-linha .col-desc, .itens-lista .item-linha .col-class { grid-column: 1 / -1; }
+  }
+</style>
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> › <a href="{{ url_for('emissao.lista', eid=e.id) }}">Notas emitidas</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>Nova nota fiscal</h1>
+    <p class="suave">Emitente: {{ e.razao_social }} · {{ e.cnpj|cnpj }} · Ambiente:
+      <span class="selo {{ 'ok' if cfg.ambiente == 'producao' else 'atencao' if cfg.ambiente == 'homologacao' else 'neutro' }}">{{ ambientes[cfg.ambiente] }}</span></p>
+  </div>
+  {% if not g.empresa_restrita %}<div class="acoes"><a class="botao claro mini" href="{{ url_for('emissao.configurar', eid=e.id) }}">Configurar emissão</a></div>{% endif %}
+</div>
+
+{% if doc %}
+<div class="cartao" style="margin-bottom:1rem" id="conferencia">
+  <h2 style="margin-top:0">Conferência Zaltrix</h2>
+  {% if doc.problemas %}
+    {% for p in doc.problemas %}<div class="achado critico"><b>Falta corrigir:</b> {{ p }}</div>{% endfor %}
+  {% endif %}
+  {% for a in doc.avisos %}<div class="achado atencao">{{ a }}</div>{% endfor %}
+  {% for a in achados %}
+    <div class="achado {{ a.severidade }}"><b>{% if a.n_item %}Item {{ a.n_item }} · {% endif %}{{ a.titulo }}</b><br>{{ a.mensagem }}
+      {% if a.sugestao %}<div class="corrigir">Como corrigir: {{ a.sugestao }}</div>{% endif %}</div>
+  {% endfor %}
+  {% if not bloqueia %}
+    <div class="aviso ok" style="margin:.6rem 0">Nota conferida: IBS/CBS calculado e nenhum erro crítico. Pode emitir.</div>
+  {% endif %}
+  {% if doc.itens %}
+  <div class="tabela-wrap" style="margin-top:.6rem"><table>
+    <thead><tr><th>#</th><th>Produto</th><th class="num">Valor</th><th>CST / cClassTrib</th><th>Origem da classificação</th><th class="num">Redução</th><th class="num">CBS</th><th class="num">IBS</th></tr></thead>
+    <tbody>{% for i in doc.itens %}
+      <tr><td>{{ loop.index }}</td><td>{{ i.descricao }}<br><span class="pequeno suave">NCM {{ i.ncm }} · CFOP {{ i.cfop }}</span></td>
+        <td class="num">{{ i.v_liquido|float|brl }}</td><td>{{ i.cst }} / {{ i.cclasstrib }}</td>
+        <td><span class="selo {{ 'ok' if i.fonte == 'aprovado' else 'atencao' if i.fonte == 'sugerido' else 'neutro' }}">{{ i.fonte }}</span></td>
+        <td class="num">{{ i.reducao|float|num(0) }}%</td>
+        <td class="num">{{ i.v_cbs|float|brl }}</td><td class="num">{{ i.v_ibs|float|brl }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <div class="totais-emissao">
+    <span>Produtos <b>{{ doc.total_produtos|float|brl }}</b></span>
+    {% if doc.total_desconto %}<span>Descontos <b>{{ doc.total_desconto|float|brl }}</b></span>{% endif %}
+    <span>CBS <b>{{ doc.v_cbs|float|brl }}</b></span><span>IBS <b>{{ doc.v_ibs|float|brl }}</b></span>
+    <span>Total da nota <b>{{ doc.total|float|brl }}</b></span>
+  </div>
+  {% if not doc.informar_ibscbs %}<p class="pequeno suave">IBS/CBS não informado (opção da empresa no Simples Nacional).</p>{% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+<form method="post" id="form-nota">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <div class="cartao" style="margin-bottom:1rem">
+    <div class="linha-form">
+      <div><label for="modelo">Tipo de nota</label>
+        <select id="modelo" name="modelo">
+          <option value="55" {{ 'selected' if d.modelo != '65' }}>NF-e (modelo 55)</option>
+          <option value="65" {{ 'selected' if d.modelo == '65' }}>NFC-e (cupom, modelo 65)</option>
+        </select></div>
+      <div><label for="natureza_operacao">Natureza da operação</label>
+        <input id="natureza_operacao" name="natureza_operacao" value="{{ d.natureza_operacao or cfg.natureza_operacao }}" maxlength="60"></div>
+    </div>
+  </div>
+
+  <div class="cartao" style="margin-bottom:1rem">
+    <h3 style="margin-top:0">Cliente <span class="pequeno suave so-nfc" {{ 'hidden' if d.modelo != '65' }}>(opcional na NFC-e)</span></h3>
+    <div class="linha-form">
+      <div><label for="dest_doc">CPF ou CNPJ</label>
+        <input id="dest_doc" name="dest_doc" value="{{ d.dest_doc or '' }}" inputmode="numeric" list="lista-clientes" autocomplete="off"></div>
+      <div style="grid-column: span 2"><label for="dest_nome">Nome ou razão social</label>
+        <input id="dest_nome" name="dest_nome" value="{{ d.dest_nome or '' }}" maxlength="60"></div>
+    </div>
+    <datalist id="lista-clientes">{% for c in clientes %}<option value="{{ c.dest_doc }}">{{ c.dest_nome }}</option>{% endfor %}</datalist>
+    <div class="so-nfe" {{ 'hidden' if d.modelo == '65' }}>
+      <div class="linha-form">
+        <div style="grid-column: span 2"><label for="dest_logradouro">Endereço (rua)</label><input id="dest_logradouro" name="dest_logradouro" value="{{ d.dest_logradouro or '' }}" maxlength="60"></div>
+        <div><label for="dest_numero">Número</label><input id="dest_numero" name="dest_numero" value="{{ d.dest_numero or '' }}" maxlength="60"></div>
+        <div><label for="dest_bairro">Bairro</label><input id="dest_bairro" name="dest_bairro" value="{{ d.dest_bairro or '' }}" maxlength="60"></div>
+      </div>
+      <div class="linha-form">
+        <div><label for="dest_municipio">Cidade</label><input id="dest_municipio" name="dest_municipio" value="{{ d.dest_municipio or '' }}" maxlength="60"></div>
+        <div><label for="dest_uf">UF</label><select id="dest_uf" name="dest_uf"><option value=""></option>{% for u in ufs %}<option {{ 'selected' if d.dest_uf == u }}>{{ u }}</option>{% endfor %}</select></div>
+        <div><label for="dest_cep">CEP</label><input id="dest_cep" name="dest_cep" value="{{ d.dest_cep or '' }}" inputmode="numeric" maxlength="9"></div>
+        <div><label for="dest_ie">Inscrição estadual (se tiver)</label><input id="dest_ie" name="dest_ie" value="{{ d.dest_ie or '' }}" maxlength="14"></div>
+        <div><label for="dest_email">E-mail (recebe a nota)</label><input id="dest_email" name="dest_email" type="email" value="{{ d.dest_email or '' }}"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cartao" style="margin-bottom:1rem">
+    <h3 style="margin-top:0">Produtos</h3>
+    <p class="pequeno suave" style="margin:.2rem 0">Digite o código ou escolha um produto já cadastrado: descrição, NCM e classificação aprovada vêm sozinhos. Deixe "Classificação" em <b>Automática</b> para o sistema usar a aprovada pelo contador ou a sugerida pelo NCM.</p>
+    <datalist id="lista-produtos">{% for p in produtos %}<option value="{{ p.codigo }}">{{ p.descricao }}</option>{% endfor %}</datalist>
+    <div class="itens-lista" id="itens">
+      {% set linhas = d.itens if d.itens else [{}] %}
+      {% for it in linhas %}
+      <div class="item-linha">
+        <div><label>Código</label><input name="item_codigo" value="{{ it.codigo or '' }}" list="lista-produtos" autocomplete="off" class="i-codigo"></div>
+        <div class="col-desc"><label>Descrição</label><input name="item_descricao" value="{{ it.descricao or '' }}" maxlength="120" class="i-descricao"></div>
+        <div><label>NCM</label><input name="item_ncm" value="{{ it.ncm or '' }}" inputmode="numeric" maxlength="10" class="i-ncm"></div>
+        <div><label>CFOP</label><input name="item_cfop" value="{{ it.cfop or '' }}" placeholder="{{ cfg.cfop }}" inputmode="numeric" maxlength="4"></div>
+        <div><label>Unid.</label><input name="item_unidade" value="{{ it.unidade or 'UN' }}" maxlength="6"></div>
+        <div><label>Qtd.</label><input name="item_quantidade" value="{{ it.quantidade or '1' }}" inputmode="decimal" class="i-qtd"></div>
+        <div><label>Valor unit.</label><input name="item_valor_unitario" value="{{ it.valor_unitario or '' }}" inputmode="decimal" class="i-unit"></div>
+        <div><label>Desconto</label><input name="item_desconto" value="{{ it.desconto or '' }}" inputmode="decimal" class="i-desc"></div>
+        <div class="col-class"><label>Classificação IBS/CBS</label>
+          <select name="item_cclasstrib" class="i-class"><option value="">Automática</option>
+            {% for o in opcoes %}<option value="{{ o.cclasstrib }}" {{ 'selected' if it.cclasstrib == o.cclasstrib }}>{{ o.cclasstrib }} - {{ o.descricao[:60] }}</option>{% endfor %}
+          </select>
+          <input type="hidden" name="item_ean" value="{{ it.ean or '' }}" class="i-ean"></div>
+        <div><button type="button" class="remover-item" title="Remover item">✕</button></div>
+      </div>
+      {% endfor %}
+    </div>
+    <p style="margin:.6rem 0 0"><button type="button" class="botao claro mini" id="add-item">+ Adicionar produto</button>
+      <span class="suave pequeno" style="margin-left:.6rem">Total dos produtos: <b id="total-previa">R$ 0,00</b></span></p>
+  </div>
+
+  <div class="cartao" style="margin-bottom:1rem">
+    <div class="linha-form">
+      <div><label for="forma_pagamento">Pagamento</label>
+        <select id="forma_pagamento" name="forma_pagamento">{% for k, v in formas.items() %}<option value="{{ k }}" {{ 'selected' if (d.forma_pagamento or cfg.forma_pagamento) == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="so-nfe" {{ 'hidden' if d.modelo == '65' }}><label for="modalidade_frete">Frete</label>
+        <select id="modalidade_frete" name="modalidade_frete">{% for k, v in fretes.items() %}<option value="{{ k }}" {{ 'selected' if (d.modalidade_frete or '9') == k }}>{{ v }}</option>{% endfor %}</select></div>
+    </div>
+    <label for="informacoes">Informações adicionais (saem na nota)</label>
+    <textarea id="informacoes" name="informacoes" rows="2" maxlength="2000">{{ d.informacoes or '' }}</textarea>
+  </div>
+
+  <div class="acoes" style="margin-bottom:1rem">
+    <button class="botao claro" name="acao" value="conferir">Conferir antes de emitir</button>
+    <button class="botao verde" name="acao" value="emitir" id="btn-emitir">{{ 'Simular emissão' if cfg.ambiente == 'simulacao' else 'Emitir nota de teste' if cfg.ambiente == 'homologacao' else 'Emitir nota' }}</button>
+  </div>
+</form>
+
+<script>
+(function () {
+  var produtos = {{ produtos|tojson }};
+  var clientes = {{ clientes|tojson }};
+  var porCodigo = {};
+  produtos.forEach(function (p) { porCodigo[p.codigo] = p; });
+  var lista = document.getElementById("itens");
+  var modelo = document.getElementById("modelo");
+
+  function brl(v) { return "R$ " + v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function num(v) { v = (v || "").trim(); if (v.indexOf(",") >= 0) v = v.replace(/\./g, "").replace(",", "."); return parseFloat(v) || 0; }
+  function total() {
+    var t = 0;
+    lista.querySelectorAll(".item-linha").forEach(function (l) {
+      t += num(l.querySelector(".i-qtd").value) * num(l.querySelector(".i-unit").value) - num(l.querySelector(".i-desc").value);
+    });
+    document.getElementById("total-previa").textContent = brl(t);
+  }
+  function preencher(linha) {
+    var p = porCodigo[linha.querySelector(".i-codigo").value.trim()];
+    if (!p) return;
+    var d = linha.querySelector(".i-descricao"); if (!d.value) d.value = p.descricao;
+    var n = linha.querySelector(".i-ncm"); if (!n.value) n.value = p.ncm;
+    linha.querySelector(".i-ean").value = p.ean || "";
+    var u = linha.querySelector(".i-unit"); if (!u.value && p.preco) u.value = p.preco;
+    total();
+  }
+  lista.addEventListener("change", function (ev) { if (ev.target.classList.contains("i-codigo")) preencher(ev.target.closest(".item-linha")); });
+  lista.addEventListener("input", total);
+  lista.addEventListener("click", function (ev) {
+    if (!ev.target.classList.contains("remover-item")) return;
+    var linhas = lista.querySelectorAll(".item-linha");
+    var l = ev.target.closest(".item-linha");
+    if (linhas.length > 1) l.remove(); else l.querySelectorAll("input").forEach(function (i) { i.value = i.name === "item_unidade" ? "UN" : (i.name === "item_quantidade" ? "1" : ""); });
+    total();
+  });
+  document.getElementById("add-item").addEventListener("click", function () {
+    var modelo = lista.querySelector(".item-linha");
+    var nova = modelo.cloneNode(true);
+    nova.querySelectorAll("input").forEach(function (i) { i.value = i.name === "item_unidade" ? "UN" : (i.name === "item_quantidade" ? "1" : ""); });
+    nova.querySelector("select").value = "";
+    lista.appendChild(nova);
+    nova.querySelector(".i-codigo").focus();
+  });
+  function trocarModelo() {
+    var nfc = modelo.value === "65";
+    document.querySelectorAll(".so-nfe").forEach(function (el) { el.hidden = nfc; });
+    document.querySelectorAll(".so-nfc").forEach(function (el) { el.hidden = !nfc; });
+  }
+  modelo.addEventListener("change", trocarModelo);
+  var doc = document.getElementById("dest_doc");
+  doc.addEventListener("input", function () {
+    var v = doc.value.replace(/\D/g, "");
+    if (v.length !== 11 && v.length !== 14) return;
+    clientes.forEach(function (c) {
+      if ((c.dest_doc || "").replace(/\D/g, "") === v) {
+        Object.keys(c).forEach(function (k) { var el = document.getElementById(k); if (el && !el.value) el.value = c[k]; });
+      }
+    });
+  });
+  document.getElementById("form-nota").addEventListener("submit", function (ev) {
+    if (ev.submitter && ev.submitter.id === "btn-emitir" && "{{ cfg.ambiente }}" === "producao"
+        && !confirm("Emitir a nota com valor fiscal? Depois de autorizada, ela só pode ser cancelada pela SEFAZ.")) ev.preventDefault();
+  });
+  total();
+  {% if doc %}document.getElementById("conferencia").scrollIntoView();{% endif %}
+})();
+</script>
+{% endblock %}

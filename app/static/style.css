@@ -53,7 +53,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 1.2rem 1rem 5rem; }
 .botao.mini { padding: .3rem .6rem; font-size: .85rem; }
 .acoes { display: flex; gap: .5rem; flex-wrap: wrap; }
 label { display: block; font-weight: 600; font-size: .9rem; margin: .8rem 0 .25rem; }
-input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea {
+input:not([type]), input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea {
   width: 100%; padding: .55rem .7rem; border: 1px solid #cdd5df; border-radius: 8px; font: inherit; background: #fff; }
 input:focus, select:focus { outline: 2px solid #84caff; border-color: #53b1fd; }
 .form { max-width: 520px; }
@@ -224,7 +224,7 @@ button, .botao, a { -webkit-tap-highlight-color: transparent; }
   /* toques maiores */
   .botao, button.botao { padding: .75rem 1.1rem; min-height: 44px; }
   .botao.mini { padding: .45rem .7rem; min-height: 36px; }
-  input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea { font-size: 16px; padding: .7rem .8rem; }
+  input:not([type]), input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea { font-size: 16px; padding: .7rem .8rem; }
   .acoes { width: 100%; } .cabecalho .acoes .botao { flex: 1; justify-content: center; }
   .filtros input[type=search] { max-width: none; flex: 1 1 100%; } .filtros select { flex: 1; }
   .grade { grid-template-columns: 1fr 1fr; gap: .6rem; }

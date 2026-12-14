@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Notas emitidas · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>Notas emitidas</h1>
+    <p class="suave">Ambiente: <span class="selo {{ 'ok' if cfg.ambiente == 'producao' else 'atencao' if cfg.ambiente == 'homologacao' else 'neutro' }}">{{ ambientes[cfg.ambiente] }}</span></p>
+  </div>
+  <div class="acoes">
+    <a class="botao verde" href="{{ url_for('emissao.nova', eid=e.id) }}">Nova nota</a>
+    {% if not g.empresa_restrita %}<a class="botao claro" href="{{ url_for('emissao.configurar', eid=e.id) }}">Configurar emissão</a>{% endif %}
+  </div>
+</div>
+{% if cfg.ambiente == 'simulacao' %}
+<div class="aviso info">Modo simulação: as notas são calculadas e conferidas, mas não vão para a SEFAZ.
+  {% if not g.empresa_restrita %}<a href="{{ url_for('emissao.configurar', eid=e.id) }}">Ligar a emissão de verdade</a>.{% endif %}</div>
+{% endif %}
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ tot.n|inteiro }}</div><div class="rotulo">notas</div></div>
+  <div class="cartao"><div class="numero verde">{{ tot.aut|inteiro }}</div><div class="rotulo">autorizadas</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ tot.err|inteiro }}</div><div class="rotulo">rejeitadas</div></div>
+  <div class="cartao"><div class="numero">{{ tot.valor|brl }}</div><div class="rotulo">valor autorizado</div></div>
+</div>
+<p class="suave pequeno" style="margin-top:.6rem">CBS destacada {{ tot.cbs|brl }} · IBS destacado {{ tot.ibs|brl }}</p>
+
+<form class="filtros" method="get">
+  <select name="status" onchange="this.form.submit()">
+    <option value="">Todas as situações</option>
+    {% for k, v in rotulos.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}
+  </select>
+</form>
+{% if notas %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Nº</th><th>Tipo</th><th>Cliente</th><th>Data</th><th class="num">Valor</th><th>Situação</th></tr></thead>
+  <tbody>{% for n in notas %}
+  <tr>
+    <td><a href="{{ url_for('emissao.ver', emid=n.id) }}">{{ n.numero or '—' }}</a></td>
+    <td>{{ 'NFC-e' if n.modelo == '65' else 'NF-e' }}{% if n.ambiente != 'producao' %} <span class="pequeno suave">({{ 'simulação' if n.ambiente == 'simulacao' else 'teste' }})</span>{% endif %}</td>
+    <td>{{ n.dest_nome or 'Consumidor' }}<br><span class="pequeno suave">{{ n.dest_doc|cnpj }}</span></td>
+    <td>{{ n.criado_em|data }}</td>
+    <td class="num">{{ n.valor_total|brl }}</td>
+    <td><span class="selo {{ {'autorizada':'ok','simulada':'neutro','processando':'atencao','erro':'critico','denegada':'critico','cancelada':'info'}[n.status] }}">{{ rotulos[n.status] }}</span></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Nenhuma nota emitida ainda.</p><a class="botao verde" href="{{ url_for('emissao.nova', eid=e.id) }}">Emitir a primeira nota</a></div>
+{% endif %}
+{% endblock %}

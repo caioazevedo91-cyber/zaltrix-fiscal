@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Emitir nota{% endblock %}
+{% block conteudo %}
+<h1>Emitir nota fiscal</h1>
+<p class="suave">Escolha a empresa que vai emitir. O Zaltrix calcula o IBS/CBS, confere a nota antes de enviar e transmite para a SEFAZ.</p>
+{% if empresas %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Empresa</th><th>Ambiente</th><th class="num">Autorizadas</th><th></th></tr></thead>
+  <tbody>{% for x in empresas %}
+  <tr>
+    <td><b>{{ x.razao_social }}</b><br><span class="pequeno suave">{{ x.cnpj|cnpj }}{% if x.uf %} · {{ x.uf }}{% endif %}</span></td>
+    <td><span class="selo {{ 'ok' if x.ambiente == 'producao' else 'atencao' if x.ambiente == 'homologacao' else 'neutro' }}">{{ ambientes.get(x.ambiente or 'simulacao') }}</span></td>
+    <td class="num">{{ x.emitidas }}</td>
+    <td class="acoes" style="justify-content:flex-end">
+      <a class="botao verde mini" href="{{ url_for('emissao.nova', eid=x.id) }}">Nova nota</a>
+      <a class="botao claro mini" href="{{ url_for('emissao.lista', eid=x.id) }}">Emitidas</a>
+    </td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Cadastre a primeira empresa para começar a emitir.</p>
+<a class="botao" href="{{ url_for('web.empresa_nova') }}">Cadastrar empresa</a></div>
+{% endif %}
+{% endblock %}

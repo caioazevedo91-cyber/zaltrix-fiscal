@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block titulo %}Nota {{ r.numero or r.ref }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> › <a href="{{ url_for('emissao.lista', eid=e.id) }}">Notas emitidas</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>{{ 'NFC-e' if r.modelo == '65' else 'NF-e' }} {% if r.numero %}nº {{ r.numero }}{% if r.serie %} · série {{ r.serie }}{% endif %}{% endif %}</h1>
+    <p class="suave">{{ ambientes[r.ambiente] }} · criada em {{ r.criado_em|data }} {{ r.criado_em[11:16] }} (horário UTC)</p>
+  </div>
+  <div class="acoes">
+    {% if r.xml or r.caminho_xml %}<a class="botao claro" href="{{ url_for('emissao.baixar_xml', emid=r.id) }}">Baixar XML</a>{% endif %}
+    {% if r.caminho_danfe %}<a class="botao" href="{{ url_for('emissao.danfe', emid=r.id) }}" target="_blank" rel="noopener">{{ 'Cupom (DANFE NFC-e)' if r.modelo == '65' else 'DANFE (PDF)' }}</a>{% endif %}
+    {% if r.nota_id %}<a class="botao claro" href="{{ url_for('web.nota', nid=r.nota_id) }}">Ver na auditoria</a>{% endif %}
+    <a class="botao claro" href="{{ url_for('emissao.nova', eid=e.id, de=r.id) }}">{{ 'Corrigir e emitir de novo' if r.status in ('erro','denegada') else 'Emitir outra igual' }}</a>
+  </div>
+</div>
+
+{% set cls = {'autorizada':'ok','simulada':'info','processando':'info','erro':'erro','denegada':'erro','cancelada':'info'}[r.status] %}
+<div class="aviso {{ cls }}"><b>{{ rotulos[r.status] }}.</b> {{ r.mensagem or '' }}
+  {% if r.status == 'processando' %}<form method="post" action="{{ url_for('emissao.atualizar', emid=r.id) }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="botao claro mini">Atualizar agora</button></form>{% endif %}
+</div>
+{% if r.status == 'autorizada' and r.ambiente == 'homologacao' %}<div class="aviso info">Nota de teste (homologação): não tem valor fiscal e não entra na auditoria. Quando estiver tudo certo, mude o ambiente para Produção em Configurar emissão.</div>{% endif %}
+
+<div class="grade">
+  <div class="cartao"><div class="rotulo">Cliente</div><b>{{ r.dest_nome or 'Consumidor' }}</b><div class="pequeno suave">{{ r.dest_doc|cnpj if r.dest_doc else 'sem CPF' }}</div></div>
+  <div class="cartao"><div class="rotulo">Valor da nota</div><div class="numero">{{ r.valor_total|brl }}</div></div>
+  <div class="cartao"><div class="rotulo">CBS / IBS</div><b>{{ r.v_cbs|brl }} / {{ r.v_ibs|brl }}</b></div>
+  <div class="cartao"><div class="rotulo">Pagamento</div><b>{{ formas.get(form.forma_pagamento, '-') }}</b></div>
+</div>
+{% if r.chave %}<p class="pequeno suave" style="margin-top:.6rem">Chave de acesso: <span class="token" style="display:inline">{{ r.chave }}</span></p>{% endif %}
+
+<h2>Itens</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>#</th><th>Produto</th><th>NCM / CFOP</th><th class="num">Qtd.</th><th class="num">Valor</th><th>CST / cClassTrib</th><th class="num">CBS</th><th class="num">IBS</th></tr></thead>
+  <tbody>{% for i in itens %}
+  <tr><td>{{ i.numero_item }}</td><td>{{ i.descricao }}<br><span class="pequeno suave">{{ i.codigo_produto }}</span></td>
+    <td>{{ i.codigo_ncm }} / {{ i.cfop }}</td><td class="num">{{ i.quantidade_comercial|num(3) }} {{ i.unidade_comercial }}</td>
+    <td class="num">{{ (i.valor_bruto - (i.valor_desconto or 0))|brl }}</td>
+    <td>{{ i.ibs_cbs_situacao_tributaria or '-' }} / {{ i.ibs_cbs_classificacao_tributaria or '-' }}</td>
+    <td class="num">{{ i.cbs_valor|brl if i.cbs_valor is defined else '-' }}</td><td class="num">{{ i.ibs_valor_total|brl if i.ibs_valor_total is defined else '-' }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+
+{% if eventos %}
+<h2>Eventos</h2>
+<div class="tabela-wrap"><table><tbody>{% for ev in eventos %}
+  <tr><td>{{ ev.em }}</td><td>{{ 'Cancelamento' if ev.tipo == 'cancelamento' else 'Carta de correção' }}</td><td>{{ ev.texto }}</td>
+    <td>{% if ev.pdf %}<a href="{{ url_for('emissao.evento_pdf', emid=r.id, k=loop.index0) }}" target="_blank">PDF</a>{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endif %}
+
+{% if r.status in ('autorizada', 'simulada') %}
+<div class="grade" style="margin-top:1.2rem;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+  <form method="post" action="{{ url_for('emissao.cancelar', emid=r.id) }}" class="cartao"
+        onsubmit="return confirm('Cancelar esta nota? Não dá para desfazer.')">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <h3 style="margin-top:0">Cancelar nota</h3>
+    <p class="pequeno suave">Em geral a SEFAZ aceita o cancelamento até 24 horas depois da autorização (alguns estados dão mais prazo).</p>
+    <label for="justificativa">Motivo (15 a 255 letras)</label>
+    <textarea id="justificativa" name="justificativa" rows="2" minlength="15" maxlength="255" required></textarea>
+    <p style="margin:.6rem 0 0"><button class="botao perigo">Cancelar nota</button></p>
+  </form>
+  {% if r.modelo == '55' and r.status == 'autorizada' %}
+  <form method="post" action="{{ url_for('emissao.carta_correcao', emid=r.id) }}" class="cartao">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <h3 style="margin-top:0">Carta de correção</h3>
+    <p class="pequeno suave">Corrige dados que não mudam valores, impostos, cliente ou data (ex.: endereço, texto do produto).</p>
+    <label for="correcao">O que corrigir (15 a 1000 letras)</label>
+    <textarea id="correcao" name="correcao" rows="2" minlength="15" maxlength="1000" required></textarea>
+    <p style="margin:.6rem 0 0"><button class="botao claro">Enviar carta de correção</button></p>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% if r.status == 'processando' %}
+<script>setTimeout(function () { location.reload(); }, 4000);</script>
+{% endif %}
+{% endblock %}

@@ -252,3 +252,37 @@ CREATE TABLE IF NOT EXISTS atualizacoes (
     criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS ix_atualizacoes ON atualizacoes (status, id);
+
+-- Emissão de NF-e / NFC-e (4.0). A transmissão à SEFAZ é feita pela API da Focus NFe;
+-- sem token, a empresa fica no modo "simulação" (gera a prévia e confere, sem valor fiscal).
+CREATE TABLE IF NOT EXISTS emissao_config (
+    empresa_id INTEGER PRIMARY KEY REFERENCES empresas(id) ON DELETE CASCADE,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    ambiente TEXT NOT NULL DEFAULT 'simulacao',   -- simulacao, homologacao, producao
+    token_homologacao TEXT,
+    token_producao TEXT,
+    dados TEXT NOT NULL DEFAULT '{}',              -- padrões da empresa (JSON)
+    atualizado_em TEXT
+);
+
+CREATE TABLE IF NOT EXISTS emissoes (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+    ref TEXT NOT NULL UNIQUE,
+    modelo TEXT NOT NULL DEFAULT '55',             -- 55 NF-e, 65 NFC-e
+    ambiente TEXT NOT NULL,
+    status TEXT NOT NULL,                          -- simulada, processando, autorizada, erro, cancelada, denegada
+    dest_doc TEXT, dest_nome TEXT,
+    valor_total REAL, v_cbs REAL, v_ibs REAL,
+    chave TEXT, numero TEXT, serie TEXT,
+    mensagem TEXT,
+    caminho_xml TEXT, caminho_danfe TEXT,
+    formulario TEXT, payload TEXT, resposta TEXT, eventos TEXT NOT NULL DEFAULT '[]',
+    xml BLOB,
+    nota_id INTEGER REFERENCES notas(id) ON DELETE SET NULL,
+    usuario_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    atualizado_em TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_emissoes ON emissoes (empresa_id, id);

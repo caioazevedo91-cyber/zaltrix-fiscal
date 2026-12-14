@@ -8,6 +8,7 @@
     <p class="suave">CNPJ {{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}{% if e.uf %} · {{ e.uf }}{% endif %}{% if not g.empresa_restrita %} · <a href="{{ url_for('web.empresa_editar', eid=e.id) }}">editar</a>{% endif %}</p>
   </div>
   <div class="acoes">
+    <a class="botao verde" href="{{ url_for('emissao.nova', eid=e.id) }}">Emitir nota</a>
     <a class="botao" href="{{ url_for('web.enviar', empresa=e.id) }}">Enviar notas</a>
     <a class="botao claro" href="{{ url_for('web.relatorio_pdf', eid=e.id) }}">Relatório PDF</a>
     <a class="botao claro" href="{{ url_for('web.erros_xlsx', eid=e.id) }}">Erros em Excel</a>
@@ -15,6 +16,7 @@
 </div>
 <div class="acoes" style="margin:-.4rem 0 1rem">
   <a class="botao mini" href="{{ url_for('gestao.reforma', eid=e.id) }}">Reforma e diagnóstico</a>
+  <a class="botao claro mini" href="{{ url_for('emissao.lista', eid=e.id) }}">Notas emitidas</a>
   <a class="botao claro mini" href="{{ url_for('web.produtos', eid=e.id) }}">Produtos</a>
   <a class="botao claro mini" href="{{ url_for('sol.compras', eid=e.id) }}">Créditos nas compras</a>
   <a class="botao claro mini" href="{{ url_for('sol.monofasico', eid=e.id) }}">Recuperação do monofásico</a>
