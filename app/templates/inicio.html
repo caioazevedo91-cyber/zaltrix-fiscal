@@ -1,19 +1,36 @@
 {% extends "base.html" %}
-{% block titulo %}Auditoria de IBS e CBS{% endblock %}
+{% block titulo %}Emissão e auditoria de notas com IBS e CBS{% endblock %}
 {% block fora %}
 <section class="heroi">
   <div class="dentro">
     <div class="marca" style="margin-bottom:1.5rem">Zaltrix <span>Fiscal</span></div>
-    <h1>A reforma tributária de cada cliente, setor por setor, num só sistema.</h1>
-    <p>Confere o IBS e a CBS de todas as notas, mostra o que muda em cada um dos 22 setores, organiza as tarefas do escritório e aponta a consultoria que cada cliente precisa. Com um copiloto de IA que faz por você.</p>
+    <h1>Emita, confira e entenda as notas fiscais da reforma tributária num só sistema.</h1>
+    <p>Emite NF-e e NFC-e com o IBS e a CBS já calculados e conferidos, confere todas as notas recebidas, mostra o que muda em cada um dos 22 setores, organiza as tarefas do escritório e aponta a consultoria que cada cliente precisa. Com um copiloto de IA que faz por você.</p>
     <div class="acoes" style="margin-top:1.4rem">
       <a class="botao" href="{{ url_for('auth.cadastrar') }}">Criar conta grátis</a>
+      <a class="botao claro" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" href="#emissao">Emissão de nota fiscal</a>
       <a class="botao claro" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" href="{{ url_for('gestao.nichos') }}">Soluções por setor</a>
       <a class="botao claro" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)" href="{{ url_for('auth.entrar') }}">Entrar</a>
     </div>
   </div>
 </section>
+<section class="destaque-emissao" id="emissao">
+  <div class="cartao">
+    <div>
+      <span class="selo info">Novo</span>
+      <h2>Emissão de nota fiscal com a reforma já calculada</h2>
+      <p>Emita <b>NF-e</b> (venda para empresas ou com entrega) e <b>NFC-e</b> (cupom do balcão) direto no Zaltrix. O sistema calcula o IBS e a CBS de cada produto, confere a nota com as mesmas regras da auditoria e <b>só deixa sair nota sem erro</b>.</p>
+      <ul class="lista-check">
+        <li>Envio à SEFAZ, DANFE e XML na hora</li>
+        <li>Cancelamento e carta de correção na própria tela</li>
+        <li>Nota emitida entra sozinha na auditoria do contador</li>
+        <li>Teste à vontade no modo simulação antes de emitir de verdade</li>
+      </ul>
+    </div>
+  </div>
+</section>
 <section class="beneficios">
+  <div class="cartao"><h3>Emissão de NF-e e NFC-e</h3><p class="suave">Nota com IBS e CBS calculados item a item e conferidos antes de ir para a SEFAZ. Menos rejeição, menos retrabalho.</p></div>
   <div class="cartao"><h3>Auditor de XML</h3><p class="suave">Confere o grupo IBS/CBS, CST, cClassTrib, alíquotas, valores e totais de milhares de notas de uma vez.</p></div>
   <div class="cartao"><h3>Classificação com IA</h3><p class="suave">Sugere o CST e o cClassTrib de cada produto pelo NCM. O contador aprova e o sistema passa a cobrar essa classificação nas próximas notas.</p></div>
   <div class="cartao"><h3>Painel de todos os clientes</h3><p class="suave">Veja quais empresas têm notas com risco de rejeição e envie o diagnóstico em PDF com um clique.</p></div>

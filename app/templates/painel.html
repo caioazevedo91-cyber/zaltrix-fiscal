@@ -7,6 +7,7 @@
     <p class="suave">{{ escritorio.nome }} · plano {{ escritorio.plano }} · {{ tot.empresas }} de {{ escritorio.limite_cnpjs }} empresas</p>
   </div>
   <div class="acoes">
+    <a class="botao verde" href="{{ url_for('emissao.escolher') }}">Emitir nota fiscal</a>
     <a class="botao" href="{{ url_for('web.enviar') }}">Enviar notas</a>
     <a class="botao claro" href="{{ url_for('web.empresa_nova') }}">Nova empresa</a>
     <a class="botao claro esconde-celular" href="{{ url_for('web.empresas_importar') }}">Importar planilha</a>

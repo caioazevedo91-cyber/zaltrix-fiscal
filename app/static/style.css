@@ -263,3 +263,8 @@ button, .botao, a { -webkit-tap-highlight-color: transparent; }
 .num-grande { display: flex; flex-direction: column; gap: .2rem; }
 .num-grande b { font-size: 1.8rem; color: var(--azul); line-height: 1; }
 .num-grande span { color: var(--suave); font-size: .85rem; }
+.destaque-emissao { max-width: 980px; margin: 1.5rem auto 0; padding: 0 1rem; }
+.destaque-emissao .cartao { border-left: 5px solid #12a150; padding: 1.4rem 1.6rem; }
+.destaque-emissao h2 { margin: .5rem 0 .4rem; }
+.lista-check { list-style: none; padding: 0; margin: .8rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .4rem 1.2rem; }
+.lista-check li::before { content: "✓"; color: #12a150; font-weight: 700; margin-right: .5rem; }
