@@ -26,6 +26,9 @@ def create_app(config: dict | None = None) -> Flask:
         SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SEGURO", "0") == "1",
         PERMANENT_SESSION_LIFETIME=60 * 60 * 12,
         NOME_PRODUTO=os.environ.get("NOME_PRODUTO", "Zaltrix Fiscal"),
+        CONTATO_EMAIL=os.environ.get("CONTATO_EMAIL", "contato@zaltrix.com.br"),
+        ANDROID_PACOTE=os.environ.get("ANDROID_PACOTE", "br.com.zaltrix.fiscal"),
+        ANDROID_SHA256=os.environ.get("ANDROID_SHA256", ""),
     )
     if config:
         app.config.update(config)
@@ -122,6 +125,17 @@ def create_app(config: dict | None = None) -> Flask:
         resp.headers["Service-Worker-Allowed"] = "/"
         resp.headers["Cache-Control"] = "no-cache"
         return resp
+
+    @app.get("/.well-known/assetlinks.json")
+    def assetlinks():
+        # liga o app da Google Play a este site (sem isso o app abre com barra de navegador)
+        from flask import jsonify
+        arq = raiz / "app" / "data" / "android_sha256.txt"
+        digitais = [l.strip() for l in arq.read_text().splitlines() if l.strip() and not l.startswith("#")] if arq.exists() else []
+        digitais += [d.strip() for d in app.config["ANDROID_SHA256"].split(",") if d.strip()]
+        return jsonify([{"relation": ["delegate_permission/common.handle_all_urls"],
+                         "target": {"namespace": "android_app", "package_name": app.config["ANDROID_PACOTE"],
+                                    "sha256_cert_fingerprints": digitais}}])
 
     @app.get("/offline")
     def offline():

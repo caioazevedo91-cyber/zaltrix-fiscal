@@ -152,3 +152,32 @@ def cadastrar():
 def sair():
     session.clear()
     return redirect(url_for("auth.entrar"))
+
+
+@bp.route("/excluir-conta", methods=["GET", "POST"])
+def excluir_conta():
+    """Exclusão de conta pedida pelo próprio usuário (exigência do Google Play)."""
+    u = g.get("usuario")
+    if request.method == "POST":
+        if u is None:
+            return redirect(url_for("auth.entrar", proximo="/excluir-conta"))
+        if not check_password_hash(u["senha_hash"], request.form.get("senha", "")):
+            flash("Senha incorreta. Nada foi excluído.", "erro")
+            return redirect(url_for("auth.excluir_conta"))
+        db = get_db()
+        if u["papel"] == "dono":
+            db.execute("DELETE FROM escritorios WHERE id=?", (u["escritorio_id"],))
+            msg = "A conta do escritório e todos os dados (empresas, notas, tarefas e usuários) foram excluídos."
+        else:
+            db.execute("DELETE FROM usuarios WHERE id=?", (u["id"],))
+            msg = "Seu usuário foi excluído. Os dados do escritório continuam com o responsável pela conta."
+        db.commit()
+        session.clear()
+        flash(msg, "ok")
+        return redirect(url_for("auth.entrar"))
+    return render_template("excluir_conta.html")
+
+
+@bp.get("/privacidade")
+def privacidade():
+    return render_template("privacidade.html")

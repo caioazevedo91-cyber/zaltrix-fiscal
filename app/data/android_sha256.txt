@@ -1,0 +1,2 @@
+# Digitais SHA-256 dos certificados do app Android (chave de upload e, depois, a chave de assinatura do Google Play)
+85:E3:0D:6B:BF:45:49:2D:6E:24:1C:75:73:DE:B6:59:79:1A:34:72:6C:25:4C:D1:76:C3:C5:5D:48:1D:00:71

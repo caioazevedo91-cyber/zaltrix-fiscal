@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Política de privacidade{% endblock %}
+{% block conteudo %}
+<div class="cartao" style="max-width:820px">
+<h1>Política de privacidade</h1>
+<p class="suave">Última atualização: 13/12/2026</p>
+<p>O {{ nome_produto }} é um sistema da Zaltrix (zaltrix.com.br) para escritórios de contabilidade e empresas conferirem os tributos das notas fiscais, incluindo IBS e CBS da reforma tributária. Esta política explica quais dados tratamos e por quê, conforme a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
+<h2>Dados que coletamos</h2>
+<ul>
+<li><b>Cadastro:</b> nome, e-mail e senha (guardada só em formato criptografado) de quem usa o sistema, e nome do escritório.</li>
+<li><b>Dados das empresas atendidas:</b> CNPJ, razão social, regime tributário, setor e UF.</li>
+<li><b>Notas fiscais enviadas:</b> o conteúdo dos arquivos XML (emitente, destinatário, produtos, valores e tributos), usado para a conferência.</li>
+<li><b>Mensagens ao assistente:</b> as perguntas feitas ao Copiloto e as respostas.</li>
+<li><b>Dados técnicos:</b> registros de acesso (data, hora e ações) para segurança.</li>
+</ul>
+<p>Não usamos localização, contatos, câmera, microfone nem dados de pagamento do celular. Não há anúncios nem rastreamento para publicidade.</p>
+<h2>Para que usamos</h2>
+<ul>
+<li>Conferir as notas, gerar relatórios, tarefas, alertas e simulações pedidos pelo usuário.</li>
+<li>Manter a conta funcionando com segurança e dar suporte.</li>
+</ul>
+<h2>Com quem compartilhamos</h2>
+<ul>
+<li><b>Hospedagem:</b> os dados ficam em servidores de nuvem contratados pela Zaltrix (Render).</li>
+<li><b>Inteligência artificial:</b> quando o escritório ativa o Copiloto com IA, a pergunta e os dados necessários para respondê-la são enviados ao provedor de IA (Anthropic) apenas para gerar a resposta, sem uso para treinar modelos.</li>
+<li><b>Receita Federal:</b> o sistema consulta as tabelas públicas da Calculadora de Tributos. Nenhum dado dos clientes é enviado nessa consulta.</li>
+</ul>
+<p>Não vendemos nem alugamos dados a ninguém.</p>
+<h2>Segurança e guarda</h2>
+<p>A conexão é sempre criptografada (HTTPS), as senhas são guardadas com hash e cada escritório só vê os próprios dados. Os dados ficam guardados enquanto a conta existir. Ao excluir a conta, apagamos tudo na hora; cópias de segurança somem em até 30 dias.</p>
+<h2>Seus direitos</h2>
+<p>Você pode pedir acesso, correção, cópia ou exclusão dos seus dados a qualquer momento. A exclusão pode ser feita sozinha em <a href="{{ url_for('auth.excluir_conta') }}">Excluir conta</a>.</p>
+<h2>Contato</h2>
+<p>Encarregado de dados: <a href="mailto:{{ config.CONTATO_EMAIL }}">{{ config.CONTATO_EMAIL }}</a></p>
+</div>
+{% endblock %}

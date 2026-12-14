@@ -1,0 +1,37 @@
+plugins { id "com.android.application" }
+
+def host = "zaltrix-fiscal.onrender.com"
+
+android {
+    namespace "br.com.zaltrix.fiscal"
+    compileSdk 36
+    defaultConfig {
+        applicationId "br.com.zaltrix.fiscal"
+        minSdk 21
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
+        versionName System.getenv("VERSION_NAME") ?: "3.2.0"
+        resValue "string", "appName", "Zaltrix Fiscal"
+        resValue "string", "launcherName", "Zaltrix Fiscal"
+        resValue "string", "hostName", host
+        resValue "string", "launchUrl", "https://" + host + "/painel"
+        resValue "string", "assetStatements",
+            '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://' + host + '\\"}}]'
+        resValue "color", "colorPrimary", "#12355B"
+        resValue "color", "colorPrimaryDark", "#12355B"
+        resValue "color", "navigationColor", "#FFFFFF"
+        resValue "color", "backgroundColor", "#F5F7FA"
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            // a assinatura é feita fora do GitHub, com a chave guardada pela Zaltrix
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}
