@@ -1,15 +1,13 @@
 # Publicação no Render (render.com): New > Blueprint e escolha este repositório.
 #
-# PLANO GRÁTIS (atual): sem cartão. O serviço dorme após 15 min sem uso e apaga os
-# dados ao dormir; a conta demo@zaltrix.com.br / Demo12345 é recriada ao ligar.
-#
-# PARA CLIENTES REAIS: troque "plan: free" por "plan: starter", apague as linhas
-# CRIAR_DEMO e descomente o bloco "disk" (disco permanente de 5 GB).
+# PLANO PAGO (desde 13/12/2026): Starter (US$ 7/mês) + disco permanente de 5 GB
+# (US$ 1,25/mês). Não dorme e guarda os dados em /data. O Render tira cópia diária do disco.
+# A conta demo@zaltrix.com.br / Demo12345 só é criada se ainda não existir.
 services:
   - type: web
     name: zaltrix-fiscal
     runtime: docker
-    plan: free
+    plan: starter
     healthCheckPath: /saude
     envVars:
       - key: SECRET_KEY
@@ -24,7 +22,7 @@ services:
         sync: false        # opcional: chave da IA (console.anthropic.com)
       - key: PLATAFORMA_WEBHOOK_URL
         sync: false        # opcional: recebe aviso de cada chamado novo
-    # disk:
-    #   name: dados
-    #   mountPath: /data
-    #   sizeGB: 5
+    disk:
+      name: dados
+      mountPath: /data
+      sizeGB: 5
