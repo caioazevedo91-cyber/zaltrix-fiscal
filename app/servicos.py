@@ -148,10 +148,16 @@ def processar_envio(db: sqlite3.Connection, ref: Referencia, escritorio_id: int,
              float(nota.v_nf or 0), v_cbs, v_ibs, status, qc, qa)).lastrowid
         db.executemany(
             """INSERT INTO itens (nota_id, n_item, codigo, ean, descricao, ncm, cfop, v_prod, cst, cclasstrib, v_bc,
-               p_cbs, v_cbs, p_ibs_uf, v_ibs_uf, p_ibs_mun, v_ibs_mun) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               p_cbs, v_cbs, p_ibs_uf, v_ibs_uf, p_ibs_mun, v_ibs_mun, qtd, v_unit, unidade, reg_anvisa, v_pmc)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             [(nid, i.n_item, i.codigo, i.ean, i.descricao, i.ncm, i.cfop, _fl(i.v_prod), i.cst, i.cclasstrib, _fl(i.v_bc),
-              _fl(i.p_cbs), _fl(i.v_cbs), _fl(i.p_ibs_uf), _fl(i.v_ibs_uf), _fl(i.p_ibs_mun), _fl(i.v_ibs_mun))
+              _fl(i.p_cbs), _fl(i.v_cbs), _fl(i.p_ibs_uf), _fl(i.v_ibs_uf), _fl(i.p_ibs_mun), _fl(i.v_ibs_mun),
+              _fl(i.qtd), _fl(i.v_unit), i.unidade, i.reg_anvisa, _fl(i.v_pmc))
              for i in nota.itens])
+        db.executemany(
+            "INSERT INTO lotes_nota (nota_id, n_item, ean, codigo, descricao, lote, qtd, fabricacao, validade) VALUES (?,?,?,?,?,?,?,?,?)",
+            [(nid, i.n_item, i.ean, i.codigo, i.descricao, l["lote"], _fl(l["qtd"]), (l["fabricacao"] or "")[:10] or None,
+              (l["validade"] or "")[:10] or None) for i in nota.itens for l in i.lotes])
         db.executemany(
             "INSERT INTO achados (nota_id, n_item, regra, severidade, mensagem, sugestao) VALUES (?,?,?,?,?,?)",
             [(nid, a.n_item, a.regra, a.severidade, a.mensagem, a.sugestao) for a in achados])
@@ -218,6 +224,15 @@ def _registrar_produto(db, ref, escritorio_id, empresa_id, item, classificados, 
         (escritorio_id, empresa_id, item.codigo, item.ean, item.descricao, item.ncm, s.cst, s.cclasstrib,
          float(s.reducao_pct), int(s.imposto_seletivo), s.confianca, s.fonte, s.justificativa, item.cst,
          item.cclasstrib, int(zero), int(mono)))
+    # redes e franquias: a classificação padrão da central vale para todas as lojas pelo código de barras
+    ean = "".join(c for c in str(item.ean or "") if c.isdigit())
+    if len(ean) >= 8:
+        p = db.execute("SELECT cst, cclasstrib FROM padrao_classificacao WHERE escritorio_id=? AND ean=?",
+                       (escritorio_id, ean)).fetchone()
+        if p:
+            db.execute("""UPDATE produtos SET status='aprovado', cst_aprovado=?, cclasstrib_aprovado=?,
+                          aprovado_em=datetime('now') WHERE empresa_id=? AND codigo=?""",
+                       (p["cst"], p["cclasstrib"], empresa_id, item.codigo))
 
 
 def reauditar_empresa(db, ref, empresa_id):

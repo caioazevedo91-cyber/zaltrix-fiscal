@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Lojas da rede{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('farma.hoje') }}">← Farmácia</a> · <a href="{{ url_for('farma.rede') }}">Visão da rede</a></p>
+<h1>Ranking e risco por loja</h1>
+<p class="suave">Vendas dos últimos 30 dias, saúde fiscal e um índice de risco (0 a 100) que soma erros críticos nas notas, preço acima do PMC, compras acima do PF e produtos sem classificação. Bom para a central acompanhar franqueados.</p>
+<p><a class="botao mini" href="{{ url_for('farma.risco_xlsx') }}">Baixar relatório de risco (Excel)</a> <a class="botao mini secundario" href="{{ url_for('farma.campanhas') }}">Campanhas por loja</a></p>
+<table><thead><tr><th>#</th><th>Loja</th><th class="num">Vendas 30d</th><th class="num">Ticket</th><th class="num">Saúde fiscal</th><th class="num">Risco</th><th>Por quê</th></tr></thead><tbody>
+{% for x in ranking %}<tr><td>{{ x.posicao }}º</td><td><a href="{{ url_for('web.empresa', eid=x.e.id) }}">{{ x.e.razao_social }}</a><br><span class="pequeno suave">{{ x.e.uf or '' }}</span></td>
+<td class="num">{{ x.vendas|brl }}</td><td class="num">{{ x.ticket|brl }}</td><td class="num">{{ x.saude if x.saude is not none else '—' }} <span class="pequeno suave">{{ x.saude_rotulo }}</span></td>
+<td class="num"><span class="selo {{ 'critico' if x.nivel == 'alto' else 'atencao' if x.nivel == 'medio' else 'ok' }}">{{ x.risco }} · {{ x.nivel }}</span></td>
+<td class="pequeno">{{ x.motivos|join(' · ') or 'Nada a apontar' }}</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Classificação padrão da central</h2>
+<p class="suave">Mesmo produto (código de barras) classificado de jeito diferente em lojas diferentes. Escolha o certo uma vez: vale para todas as lojas agora e para as próximas notas. {{ padroes }} padrão(ões) definidos.</p>
+{% for d in divergencias[:100] %}
+<div class="cartao" style="margin-top:.6rem"><b>{{ d.descricao }}</b> <span class="pequeno suave">{{ d.ean }}</span>{% if d.padrao %} · <span class="selo ok">padrão {{ d.padrao[0] }}/{{ d.padrao[1] }}</span>{% endif %}
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem">
+  {% for o in d.opcoes %}<form method="post" action="{{ url_for('farma.padrao') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="ean" value="{{ d.ean }}"><input type="hidden" name="cst" value="{{ o.cst }}"><input type="hidden" name="cclasstrib" value="{{ o.cclasstrib }}"><input type="hidden" name="descricao" value="{{ d.descricao }}">
+    <button class="botao mini secundario" title="{{ o.lojas|join(', ') }}">Usar {{ o.cst }}/{{ o.cclasstrib }} ({{ o.lojas|length }} loja{{ 's' if o.lojas|length > 1 }})</button></form>{% endfor %}
+  </div></div>
+{% else %}<div class="cartao">Nenhuma divergência entre lojas. As classificações estão iguais em toda a rede.</div>{% endfor %}
+{% endblock %}

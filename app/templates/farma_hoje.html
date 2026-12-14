@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}Farmácia{% endblock %}
+{% block conteudo %}
+<style>
+  .hoje-lista { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .hoje-card { display: flex; gap: 1rem; align-items: flex-start; text-decoration: none; color: inherit; border-left: 5px solid #98a2b3; }
+  .hoje-card.critico { border-left-color: #d92d20; } .hoje-card.atencao { border-left-color: #f79009; }
+  .hoje-card.ok { border-left-color: #12b76a; } .hoje-card.info { border-left-color: #2e90fa; }
+  .hoje-card .n { font-size: 2rem; font-weight: 800; min-width: 3.2rem; line-height: 1; }
+  .hoje-card:hover { box-shadow: 0 6px 18px rgba(16,24,40,.12); }
+</style>
+<h1>Farmácia</h1>
+<p class="suave">{{ data.strftime('%d/%m/%Y') }} · {{ lojas|length }} loja(s). O que precisa da sua atenção agora, em ordem de urgência.</p>
+{% if tarefas %}
+<div class="hoje-lista">
+  {% for t in tarefas %}
+  <a class="cartao hoje-card {{ t.sev }}" href="{{ t.link }}">
+    <div class="n">{{ t.n }}</div>
+    <div><b>{{ t.titulo }}</b>{% if t.valor %} · <span class="{{ 'vermelho' if t.sev == 'critico' }}">{{ t.valor|brl }}</span>{% endif %}<br><span class="pequeno suave">{{ t.texto }}</span></div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="cartao"><h3 style="margin-top:0">Tudo em ordem por aqui.</h3><p class="suave">Envie as notas de compra e de venda (ou ligue a busca automática na SEFAZ) para o sistema acompanhar estoque, validade, preço e clientes sozinho.</p>
+<a class="botao" href="{{ url_for('web.enviar') }}">Enviar notas</a></div>
+{% endif %}
+{% if not resumo_cmed.itens %}
+<div class="aviso info" style="margin-top:1rem">A tabela de preços da CMED ainda não foi carregada: o controle do preço máximo (PMC) e do preço fábrica (PF) começa assim que ela entrar.</div>
+{% endif %}
+<h2 style="margin-top:1.4rem">Preço e margem</h2>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+  <a class="cartao" href="{{ url_for('farma.precos') }}"><b>Guardião do PMC</b><br><span class="pequeno suave">Venda e cadastro acima do preço máximo, lista do PIS/Cofins</span></a>
+  <a class="cartao" href="{{ url_for('farma.margem') }}"><b>Margem até o teto</b><br><span class="pequeno suave">Onde dá para subir o preço sem passar do PMC</span></a>
+  <a class="cartao" href="{{ url_for('farma.comparativo') }}"><b>Comparativo de preços</b><br><span class="pequeno suave">Seu preço x outras farmácias (anônimo), Brasil ou estado</span></a>
+  <a class="cartao" href="{{ url_for('farma.cobrancas') }}"><b>Compras acima do PF</b><br><span class="pequeno suave">Pedido de crédito pronto para cada distribuidor</span></a>
+</div>
+<h2>Reforma tributária</h2>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+  <a class="cartao" href="{{ url_for('farma.reforma') }}"><b>Preço certo pós-reforma</b><br><span class="pequeno suave">Por produto, impacto por categoria e capital de giro do split payment</span></a>
+  <a class="cartao" href="{{ url_for('farma.reforma', perfumaria=1) }}"><b>Margem da perfumaria</b><br><span class="pequeno suave">Perfumaria fica com alíquota cheia: veja a margem depois da reforma</span></a>
+  <a class="cartao" href="{{ url_for('web.painel') }}"><b>Notas e classificação</b><br><span class="pequeno suave">Auditoria, medicamentos 60%/zero, monofásico</span></a>
+</div>
+<h2>Operação e clientes</h2>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+  <a class="cartao" href="{{ url_for('farma.estoque') }}"><b>Estoque e validade</b><br><span class="pequeno suave">Lotes, vencimentos e transferências</span></a>
+  <a class="cartao" href="{{ url_for('farma.compras') }}"><b>Compras</b><br><span class="pequeno suave">Reposição, ruptura e melhor distribuidor</span></a>
+  <a class="cartao" href="{{ url_for('farma.clientes') }}"><b>Recompra e clientes</b><br><span class="pequeno suave">Uso contínuo acabando, clientes sumidos</span></a>
+  <a class="cartao" href="{{ url_for('farma.campanhas') }}"><b>Campanhas</b><br><span class="pequeno suave">Datas sazonais, sumidos e envio para o CRM</span></a>
+</div>
+{% if lojas|length > 1 and not g.empresa_restrita %}
+<h2>Rede e franquias</h2>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+  <a class="cartao" href="{{ url_for('farma.lojas_ranking') }}"><b>Ranking e risco por loja</b><br><span class="pequeno suave">Relatório por franqueado e classificação padrão da central</span></a>
+  <a class="cartao" href="{{ url_for('farma.rede') }}"><b>Visão da rede</b><br><span class="pequeno suave">Todas as lojas lado a lado e comparativo entre elas</span></a>
+  <a class="cartao" href="{{ url_for('farma.campanhas') }}"><b>Campanhas da central</b><br><span class="pequeno suave">Uma campanha para todas as lojas ou por loja</span></a>
+</div>
+{% endif %}
+{% endblock %}

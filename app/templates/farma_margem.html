@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Margem até o teto{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('farma.hoje') }}">← Farmácia</a></p>
+<h1>Margem possível até o teto (PMC)</h1>
+<p class="suave">Produtos que você vende muito abaixo do preço máximo ao consumidor. Subir até perto do teto continua legal e pode recuperar margem — decida item a item olhando a concorrência (veja o <a href="{{ url_for('farma.comparativo', loja=loja.id) }}">comparativo de preços</a>).</p>
+{% include "_farma_lojas.html" %}
+{% if not resumo_cmed.itens %}<div class="aviso info">Carregue a tabela CMED para calcular o teto de cada produto.</div>{% endif %}
+<form class="filtros" method="get"><input type="hidden" name="loja" value="{{ loja.id }}">
+  <label>Preço alvo <input type="number" name="alvo" value="{{ m.alvo|int }}" min="50" max="100" style="width:5rem">% do PMC</label> <button class="botao mini">Recalcular</button></form>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+  <div class="cartao"><div class="numero verde">{{ m.total|brl }}</div><div class="rotulo">a mais por mês (mesmo volume)</div></div>
+  <div class="cartao"><div class="numero">{{ m.linhas|length }}</div><div class="rotulo">produtos com folga</div></div>
+  <div class="cartao"><div class="numero {{ 'vermelho' if m.guardiao.acima }}">{{ m.guardiao.acima|length }}</div><div class="rotulo">vendidos acima do PMC — <a href="{{ url_for('farma.precos', loja=loja.id) }}">corrigir</a></div></div>
+</div>
+<table style="margin-top:1rem"><thead><tr><th>Produto</th><th class="num">Preço hoje</th><th class="num">PMC</th><th class="num">Sugerido</th><th class="num">Vendidos (30d)</th><th class="num">Ganho/mês</th></tr></thead><tbody>
+{% for x in m.linhas[:200] %}<tr><td>{{ x.descricao }}<br><span class="pequeno suave">{{ x.ean }}</span></td><td class="num">{{ x.preco|brl }}</td><td class="num">{{ x.pmc|brl }}</td><td class="num"><b>{{ x.novo|brl }}</b></td><td class="num">{{ x.qtd|int }}</td><td class="num verde">{{ x.ganho|brl }}</td></tr>
+{% else %}<tr><td colspan="6" class="suave">Nenhum produto vendido abaixo de 75% do PMC no período.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

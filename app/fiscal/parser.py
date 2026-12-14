@@ -88,6 +88,13 @@ class ItemNota:
     v_ibs: Decimal | None = None
     p_cbs: Decimal | None = None
     v_cbs: Decimal | None = None
+    # farmácia: quantidade, preço unitário, lote/validade (rastro) e dados do medicamento (grupo med)
+    qtd: Decimal | None = None
+    v_unit: Decimal | None = None
+    unidade: str | None = None
+    reg_anvisa: str | None = None
+    v_pmc: Decimal | None = None
+    lotes: list = field(default_factory=list)
     p_red_aliq: Decimal | None = None
     tem_imposto_seletivo: bool = False
 
@@ -177,6 +184,18 @@ def ler_nota(conteudo: bytes) -> Nota:
             v_seg=_dec(_text(prod, "vSeg")),
             v_outro=_dec(_text(prod, "vOutro")),
         )
+        if prod is not None:
+            item.qtd = _dec(_text(prod, "qCom"))
+            item.v_unit = _dec(_text(prod, "vUnCom"))
+            item.unidade = _text(prod, "uCom")
+            med = _child(prod, "med")
+            if med is not None:
+                item.reg_anvisa = _text(med, "cProdANVISA")
+                item.v_pmc = _dec(_text(med, "vPMC"))
+            for r in prod:
+                if _local(r.tag) == "rastro":
+                    item.lotes.append({"lote": _text(r, "nLote"), "qtd": _dec(_text(r, "qLote")),
+                                       "fabricacao": _text(r, "dFab"), "validade": _text(r, "dVal")})
         grupo = _child(imp, "IBSCBS") if imp is not None else None
         if imp is not None and _child(imp, "IS") is not None:
             item.tem_imposto_seletivo = True

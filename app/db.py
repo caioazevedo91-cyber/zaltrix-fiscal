@@ -38,6 +38,11 @@ def fechar_db(_exc=None):
 
 # Colunas novas de cada versão: bancos antigos ganham as colunas na inicialização.
 MIGRACOES = [
+    ("itens", "qtd", "REAL"), ("itens", "v_unit", "REAL"), ("itens", "unidade", "TEXT"),
+    ("itens", "reg_anvisa", "TEXT"), ("itens", "v_pmc", "REAL"),
+    ("empresas", "aliquota_icms_med", "REAL"),
+    ("escritorios", "comparativo_anonimo", "INTEGER NOT NULL DEFAULT 1"),
+    ("escritorios", "crm_url", "TEXT"), ("escritorios", "crm_chave", "TEXT"),
     ("empresas", "margem_perfumaria", "REAL"),
     ("escritorios", "webhook_url", "TEXT"),
     ("empresas", "segmento", "TEXT NOT NULL DEFAULT 'geral'"),

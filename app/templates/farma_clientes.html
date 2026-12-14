@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Clientes e recompra{% endblock %}
+{% block conteudo %}
+<h1>Clientes e recompra</h1>
+<p class="suave">Pelas vendas com CPF, o sistema sabe quando o remédio de uso contínuo de cada cliente vai acabar e prepara o lembrete no WhatsApp. Só aparece o botão de envio para quem autorizou (LGPD).</p>
+<div class="filtros" style="margin:.4rem 0 1rem">
+  {% for k, nome in (('lembrar','Lembrar agora'),('em_breve','Acabam em até 10 dias'),('sumido','Não voltaram'),('todos','Todos')) %}
+  <a class="botao {{ '' if filtro == k else 'claro' }} mini" href="{{ url_for('farma.clientes', status=k) }}">{{ nome }} ({{ cont[k] }})</a>{% endfor %}
+</div>
+{% if linhas %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Cliente</th><th>Remédio</th><th>Última compra</th><th>Acaba em</th><th>Lembrete</th></tr></thead>
+  <tbody>{% for r in linhas %}
+  <tr><td><b>{{ r.nome or 'Cliente' }}</b><br><span class="pequeno suave">CPF {{ r.cpf[:3] }}.***.***-{{ r.cpf[-2:] }}{% if r.telefone %} · {{ r.telefone }}{% endif %}</span></td>
+    <td>{{ r.descricao }}<br><span class="pequeno suave">{{ r.loja }} · {{ r.compras }} compra(s)</span></td>
+    <td>{{ r.data|data }}<br><span class="pequeno suave">dura {{ r.dias }} dias</span></td>
+    <td><b class="{{ 'vermelho' if r.falta < 0 }}">{{ r.fim|data }}</b><br><span class="pequeno suave">{{ 'há ' ~ (-r.falta) ~ ' dias' if r.falta < 0 else ('hoje' if r.falta == 0 else 'em ' ~ r.falta ~ ' dias') }}</span></td>
+    <td>
+      {% if r.enviado %}<span class="selo ok">{{ 'Enviado' if r.enviado == 'enviado' else 'Ignorado' }}</span>
+      {% elif r.link %}
+        <a class="botao verde mini" href="{{ r.link }}" target="_blank" rel="noopener">WhatsApp</a>
+        <form method="post" action="{{ url_for('farma.lembrete') }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="cpf" value="{{ r.cpf }}"><input type="hidden" name="chave" value="{{ r.chave }}"><input type="hidden" name="fim" value="{{ r.fim }}">
+          <button class="botao claro mini" name="acao" value="enviado">Marcar enviado</button></form>
+      {% else %}
+        <details><summary class="pequeno">{{ 'Sem autorização' if r.telefone else 'Sem telefone' }}: registrar</summary>
+          <form method="post" action="{{ url_for('farma.consentimento') }}" style="margin-top:.4rem"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="cpf" value="{{ r.cpf }}"><input type="hidden" name="nome" value="{{ r.nome }}">
+            <input name="telefone" value="{{ r.telefone or '' }}" placeholder="Celular com DDD" inputmode="tel">
+            <label class="pequeno" style="font-weight:400"><input type="checkbox" name="aceita" value="1"> O cliente autorizou receber lembretes</label>
+            <button class="botao claro mini">Salvar</button></form>
+          <p class="pequeno suave" style="margin:.3rem 0 0">Mensagem: {{ r.texto }}</p></details>
+      {% endif %}
+    </td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Ninguém nesta lista agora. A recompra aparece quando as vendas de remédios de uso contínuo têm o CPF do cliente na nota.</p></div>
+{% endif %}
+<div class="cartao" style="margin-top:1rem;max-width:720px">
+  <h3 style="margin-top:0">Importar clientes</h3>
+  <p class="pequeno suave">{{ n_cli[0] }} cliente(s) cadastrado(s), {{ n_cli[1] }} autorizaram WhatsApp. Planilha com CPF, Nome, Celular e uma coluna "Aceita WhatsApp" (Sim/Não).</p>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('farma.clientes_importar') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="file" name="planilha" accept=".xlsx,.xls,.csv" required> <button class="botao claro mini">Importar</button></form>
+</div>
+{% endblock %}

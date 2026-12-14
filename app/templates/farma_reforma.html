@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Reforma na farmácia{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('farma.hoje') }}">← Farmácia</a></p>
+<h1>Reforma tributária na sua farmácia</h1>
+<p class="suave">Com base nas suas vendas reais: quanto a reforma muda por categoria, o preço que mantém a sua margem em cada produto e quanto do caixa fica preso no split payment. Alíquotas de referência estimadas (CBS {{ cfg.cbs }}% + IBS {{ cfg.ibs }}%) — os números oficiais saem até 2032.</p>
+{% include "_farma_lojas.html" %}
+<form class="filtros" method="get"><input type="hidden" name="loja" value="{{ loja.id }}">
+  <label>Imposto hoje sobre a venda <input type="number" step="0.01" name="imp" value="{{ imp_hoje }}" style="width:5rem">%</label>
+  <label>Depois da reforma <select name="regime_pos"><option value="simples" {{ 'selected' if regime_pos=='simples' }}>Simples (sem crédito)</option><option value="regular" {{ 'selected' if regime_pos=='regular' }}>Regime regular (com crédito)</option></select></label>
+  <label><input type="checkbox" name="perfumaria" value="1" {{ 'checked' if perf }}> Só perfumaria</label>
+  <button class="botao mini">Recalcular</button>
+  <a class="botao mini secundario" href="{{ url_for('farma.reforma_xlsx', loja=loja.id, imp=imp_hoje, regime_pos=regime_pos) }}">Baixar Excel</a>
+</form>
+
+<h2>Impacto por categoria</h2>
+<table><thead><tr><th>Categoria</th><th class="num">Receita ({{ r.periodo[0][8:10] }}/{{ r.periodo[0][5:7] }} a {{ r.periodo[1][8:10] }}/{{ r.periodo[1][5:7] }})</th><th class="num">Produtos</th><th class="num">IBS/CBS em 2033</th><th class="num">Imposto hoje</th><th class="num">IBS/CBS 2033</th><th class="num">Margem hoje</th><th class="num">Margem 2033 (mesmo preço)</th></tr></thead><tbody>
+{% for c in r.categorias %}<tr><td><b>{{ c.nome }}</b></td><td class="num">{{ c.receita|brl }}</td><td class="num">{{ c.itens }}</td><td class="num">{{ '%.1f'|format(c.aliq) }}%</td><td class="num">{{ c.imp_hoje|brl }}</td>
+<td class="num {{ 'vermelho' if c.imp_novo > c.imp_hoje * 1.05 else 'verde' if c.imp_novo < c.imp_hoje * 0.95 }}">{{ c.imp_novo|brl }}</td>
+<td class="num">{{ '%.1f%%'|format(c.margem_hoje) if c.margem_hoje is not none else '—' }}</td><td class="num {{ 'vermelho' if c.margem_pos is not none and c.margem_hoje is not none and c.margem_pos < c.margem_hoje - 1 }}">{{ '%.1f%%'|format(c.margem_pos) if c.margem_pos is not none else '—' }}</td></tr>
+{% else %}<tr><td colspan="8" class="suave">Envie as notas de venda (NFC-e) para calcular.</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Capital de giro do split payment</h2>
+<div class="cartao">
+  <form class="filtros" method="get"><input type="hidden" name="loja" value="{{ loja.id }}"><input type="hidden" name="imp" value="{{ imp_hoje }}"><input type="hidden" name="regime_pos" value="{{ regime_pos }}">
+    <label>Vendas no cartão/PIX <input type="number" name="eletronico" value="{{ sp.pct|int }}" style="width:4.5rem">%</label>
+    <label>Hoje o imposto sai em <input type="number" name="dias" value="{{ sp.dias|int }}" style="width:4.5rem"> dias</label> <button class="botao mini">Recalcular</button></form>
+  <p>Faturamento dos últimos 30 dias: <b>{{ sp.faturamento|brl }}</b> · alíquota média das suas vendas em 2033: <b>{{ '%.1f'|format(sp.aliq) }}%</b></p>
+  <p>Com o split payment, cerca de <b class="vermelho">{{ sp.retido|brl }}</b> por mês deixam de entrar no caixa (o imposto vai direto para o governo no pagamento). Hoje esse dinheiro fica com você por uns {{ sp.dias|int }} dias: o capital de giro a mais que a loja vai precisar é de <b class="vermelho">{{ sp.capital|brl }}</b>.</p>
+  <p class="pequeno suave">Começa de forma gradual a partir de 2027. Se a farmácia tiver crédito de compras, parte do valor retido volta ou é abatida.</p>
+</div>
+
+<h2>Preço certo pós-reforma por produto</h2>
+<p class="suave pequeno">Preço que mantém a margem de hoje quando o IBS/CBS estiver cheio. Quando o preço passa do PMC, o sistema mostra a margem que sobra no teto. {{ r.sem_custo }} produto(s) sem custo conhecido ficaram de fora — o custo vem das notas de compra, do estoque ou da planilha de perfumaria.</p>
+<table><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Custo</th><th class="num">Preço hoje</th><th class="num">Margem</th><th class="num">Preço 2033</th><th class="num">Variação</th><th class="num">Margem se não mudar</th></tr></thead><tbody>
+{% for x in r.linhas[:300] %}<tr><td>{{ x.descricao }}</td><td class="pequeno">{{ x.categoria|replace('_',' ') }}</td><td class="num">{{ x.custo|brl }}</td><td class="num">{{ x.preco|brl }}</td><td class="num">{{ '%.0f'|format(x.margem) }}%</td>
+<td class="num"><b>{{ x.novo|brl if x.novo else '—' }}</b>{% if x.limitado %}<br><span class="selo critico">acima do PMC {{ x.teto|brl }}</span><br><span class="pequeno">margem no teto {{ '%.0f'|format(x.margem_teto) }}%</span>{% endif %}</td>
+<td class="num {{ 'vermelho' if x.variacao and x.variacao > 0 else 'verde' }}">{{ '%+.1f%%'|format(x.variacao) if x.variacao is not none else '—' }}</td><td class="num">{{ '%.0f'|format(x.margem_mesmo_preco) }}%</td></tr>
+{% else %}<tr><td colspan="8" class="suave">Sem produtos com custo e venda no período.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

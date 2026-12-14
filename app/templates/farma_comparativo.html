@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Comparativo de preços{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('farma.hoje') }}">← Farmácia</a></p>
+<h1>Seu preço x o mercado</h1>
+<p class="suave">Preço médio de venda de cada produto nas outras farmácias que usam o sistema, pelo código de barras. É anônimo: ninguém vê de quem é o preço, e só aparece produto vendido por {{ c.min }} farmácias ou mais.</p>
+{% include "_farma_lojas.html" %}
+{% if not participa %}<div class="aviso">Sua empresa não participa do comparativo. Para ver o preço do mercado, os seus preços também precisam entrar (de forma anônima).</div>{% endif %}
+<form class="filtros" method="get"><input type="hidden" name="loja" value="{{ loja.id }}">
+  <label><input type="checkbox" name="regiao" value="1" {{ 'checked' if regiao }} onchange="this.form.submit()"> Só farmácias de {{ loja.uf or 'meu estado' }}</label>
+  <label><input type="checkbox" name="perfumaria" value="1" {{ 'checked' if perf }} onchange="this.form.submit()"> Só perfumaria e dermocosméticos</label>
+</form>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+  <div class="cartao"><div class="numero">{{ c.linhas|length }}</div><div class="rotulo">produtos comparados</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ c.acima }}</div><div class="rotulo">mais caros que o mercado (+5%)</div></div>
+  <div class="cartao"><div class="numero verde">{{ c.abaixo }}</div><div class="rotulo">mais baratos (−5%): espaço para subir</div></div>
+  <div class="cartao"><div class="numero">{{ c.sem_base }}</div><div class="rotulo">sem base suficiente ainda</div></div>
+</div>
+<table style="margin-top:1rem"><thead><tr><th>Produto</th><th class="num">Seu preço</th><th class="num">Mercado (mediana)</th><th class="num">Faixa comum</th><th class="num">Diferença</th><th class="num">PMC</th><th class="num">Farmácias</th></tr></thead><tbody>
+{% for l in c.linhas[:300] %}<tr><td>{{ l.descricao }}<br><span class="pequeno suave">{{ l.ean }}</span></td><td class="num">{{ l.meu|brl }}</td><td class="num">{{ l.mediana|brl }}</td><td class="num pequeno">{{ l.p25|brl }} a {{ l.p75|brl }}</td>
+<td class="num {{ 'vermelho' if l.dif > 5 else 'verde' if l.dif < -5 }}">{{ '%+.0f'|format(l.dif) }}%</td><td class="num">{{ l.pmc|brl if l.pmc else '—' }}</td><td class="num">{{ l.n }}</td></tr>
+{% else %}<tr><td colspan="7" class="suave">Ainda não há produtos seus vendidos por {{ c.min }} ou mais outras farmácias{{ ' do estado' if c.regiao }}. O comparativo cresce sozinho conforme mais farmácias usam o sistema.</td></tr>{% endfor %}
+</tbody></table>
+{% if usuario.papel == 'dono' and not g.empresa_restrita %}
+<form method="post" action="{{ url_for('farma.comparativo_participar') }}" style="margin-top:1rem"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="participar" value="{{ '0' if participa else '1' }}"><button class="botao mini secundario">{{ 'Sair do comparativo anônimo' if participa else 'Participar do comparativo anônimo' }}</button></form>
+{% endif %}
+{% endblock %}

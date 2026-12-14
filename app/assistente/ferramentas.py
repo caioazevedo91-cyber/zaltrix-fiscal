@@ -369,7 +369,54 @@ def ultimas_atualizacoes(ctx, a):
             "atualizacoes": [dict(r) for r in rows], "link": "/atualizacoes"}
 
 
+def imposto_do_produto(ctx, a):
+    """Imposto de um produto de farmácia/perfumaria: classificação, IBS/CBS hoje (teste) e em 2033, monofásico e CEST."""
+    from .. import perfumaria as pf
+    from ..farma import cmed as cm
+    from ..farma.mercado import tratamento, CATEGORIAS
+    from ..nichos import CONFIG_PADRAO
+    desc, ncm, ean = str(a.get("descricao") or ""), str(a.get("ncm") or ""), str(a.get("ean") or "")
+    if not (desc or ncm or ean):
+        raise ErroFerramenta("Informe a descrição, o NCM ou o código de barras do produto.")
+    base = None
+    if ean:
+        r = ctx.db.execute("SELECT * FROM perfumaria_base WHERE ean=?", ("".join(c for c in ean if c.isdigit()),)).fetchone()
+        base = dict(r) if r else None
+        if not desc and base:
+            desc = base.get("descricao") or ""
+        if not ncm and base:
+            ncm = base.get("ncm") or ""
+    an = pf.analisar(desc, ncm, "", ean, ref=ctx.ref, base=base, preco=a.get("preco"))
+    ncm_final = an.ncm_atual or an.ncm_sugerido
+    categoria, red = tratamento(ctx.ref, ncm_final, desc, ean)
+    total = CONFIG_PADRAO["cbs"] + CONFIG_PADRAO["ibs"]
+    aliq = total * (1 - red / 100)
+    out = {"produto": an.descricao_padrao or desc, "categoria_reforma": CATEGORIAS[categoria],
+           "ncm": ncm_final, "cest": an.cest_atual or an.cest_sugerido, "cst": an.cst, "cclasstrib": an.cclasstrib,
+           "reducao_pct": red, "monofasico_pis_cofins": an.monofasico,
+           "ibs_cbs_2026": "Ano de teste: CBS 0,9% e IBS 0,1% destacados na nota, compensáveis com PIS/Cofins (sem custo a mais).",
+           "ibs_cbs_2033_estimado_pct": round(aliq, 2),
+           "observacao": an.categoria.observacao if an.categoria else "",
+           "alertas": [p.texto for p in an.problemas][:5],
+           "aviso": "Alíquotas de 2033 são estimativas de referência; a classificação final é aprovada pelo contador."}
+    preco = a.get("preco")
+    if preco:
+        try:
+            v = float(preco)
+            out["imposto_no_preco_2033"] = round(v / (1 + aliq / 100) * aliq / 100, 2)
+        except (TypeError, ValueError):
+            pass
+    if ean:
+        reg = cm.por_ean(ctx.db, [ean]).get("".join(c for c in ean if c.isdigit()))
+        if reg:
+            out["cmed"] = {"lista_pis_cofins": reg.get("lista"), "pmc_18": (reg.get("pmc") or {}).get("18"),
+                           "pf_18": (reg.get("pf") or {}).get("18")}
+    return out
+
+
+
 IMPLEMENTACOES = {f.__name__: f for f in (
+    imposto_do_produto,
     ultimas_atualizacoes, reforma_empresa, listar_tarefas, criar_tarefa, concluir_tarefa, fornecedores_com_erro, oportunidades_consultoria,
     painel_escritorio, buscar_empresa, resumo_empresa, listar_notas, detalhar_nota, explicar_regra, buscar_produtos,
     sugerir_classificacao, consultar_base_conhecimento, estimar_recuperacao_monofasico, creditos_nas_compras,
@@ -405,6 +452,7 @@ DEFINICOES = [
     {"name": "concluir_tarefa", "description": "Marca uma tarefa como concluída.", "input_schema": _obj({"tarefa_id": {"type": "integer"}}, ["tarefa_id"])},
     {"name": "fornecedores_com_erro", "description": "Fornecedores que mandaram notas de compra com erro de IBS/CBS para as empresas do escritório e o crédito em risco.", "input_schema": _obj({})},
     {"name": "oportunidades_consultoria", "description": "Serviços de consultoria de reforma indicados para cada empresa, com o honorário sugerido.", "input_schema": _obj({})},
+    {"name": "imposto_do_produto", "description": "Imposto de um produto de farmácia, perfumaria ou dermocosmético (ex.: 'qual o imposto do perfume X?'): classificação IBS/CBS, redução, alíquota estimada em 2033, monofásico de PIS/Cofins, NCM/CEST e, com código de barras, lista e preço da CMED.", "input_schema": _obj({"descricao": {"type": "string"}, "ncm": {"type": "string"}, "ean": {"type": "string"}, "preco": {"type": "number"}})},
     {"name": "abrir_chamado", "description": "Abre chamado para o suporte humano. Use quando o cliente pedir uma pessoa, para cobrança/plano/exclusão de dados, ou quando não houver resposta segura nas ferramentas.", "input_schema": _obj({"assunto": {"type": "string"}, "descricao": {"type": "string", "description": "Resumo do problema e do que já foi tentado"}}, ["assunto", "descricao"])},
 ]
 

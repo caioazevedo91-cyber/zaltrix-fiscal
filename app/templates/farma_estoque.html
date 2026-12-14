@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Estoque e validade{% endblock %}
+{% block conteudo %}
+<h1>Estoque e validade</h1>
+<p class="suave">Os lotes e as validades vêm das notas de compra (os medicamentos trazem lote e validade na nota). O que vence primeiro sai primeiro. Se a loja enviar a planilha de estoque, ela passa a valer.</p>
+<div class="grade">
+  <div class="cartao"><div class="numero vermelho">{{ tot.vencido|brl }}</div><div class="rotulo">vencido no estoque</div></div>
+  <div class="cartao"><div class="numero">{{ tot.risco|brl }}</div><div class="rotulo">em risco de vencer (até {{ dias }} dias)</div></div>
+  <div class="cartao"><div class="numero">{{ tot.transferir }}</div><div class="rotulo">lotes para transferir entre lojas</div></div>
+</div>
+<form class="filtros" method="get" style="margin-top:1rem">
+  <select name="dias" onchange="this.form.submit()">{% for d in (30, 60, 90, 180) %}<option value="{{ d }}" {{ 'selected' if dias == d }}>Vencendo em até {{ d }} dias</option>{% endfor %}</select>
+</form>
+{% if venc %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Produto</th>{% if lojas|length > 1 %}<th>Loja</th>{% endif %}<th>Lote</th><th>Validade</th><th class="num">Qtd</th><th class="num">Valor</th><th>O que fazer</th></tr></thead>
+  <tbody>{% for v in venc %}
+  <tr><td>{{ v.descricao }}<br><span class="pequeno suave">{{ v.chave.replace('C:', 'cód. ') }} · {{ 'planilha' if v.fonte == 'planilha' else 'estimado pelas notas' }}</span></td>
+    {% if lojas|length > 1 %}<td>{{ v.loja.razao_social }}</td>{% endif %}
+    <td>{{ v.lote or '—' }}</td>
+    <td><b class="{{ 'vermelho' if v.dias < 31 }}">{{ v.validade|data }}</b><br><span class="pequeno suave">{{ 'vencido há ' ~ (-v.dias) ~ ' dias' if v.dias < 0 else 'em ' ~ v.dias ~ ' dias' }}</span></td>
+    <td class="num">{{ v.qtd|num(0) }}</td><td class="num">{{ v.valor|brl }}</td>
+    <td><span class="selo {{ v.sev }}">{{ {'critico':'Urgente','atencao':'Agir','ok':'OK'}[v.sev] }}</span><br><span class="pequeno">{{ v.acao }}</span></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Nada vencendo no período. {% if not fontes.values()|selectattr(0)|list %}Os lotes aparecem quando as notas de compra dos distribuidores entram (envio ou busca automática na SEFAZ).{% endif %}</p></div>
+{% endif %}
+
+<h2>Planilha de estoque (opcional)</h2>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+  {% for l in lojas %}
+  <form class="cartao" method="post" enctype="multipart/form-data" action="{{ url_for('farma.estoque_importar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="loja" value="{{ l.id }}">
+    <b>{{ l.razao_social }}</b><br><span class="pequeno suave">{% if fontes[l.id][0] %}{{ fontes[l.id][0] }} linhas, atualizada em {{ fontes[l.id][1]|data }}{% else %}Usando o estoque estimado pelas notas{% endif %}</span>
+    <input type="file" name="planilha" accept=".xlsx,.xls,.csv" required style="margin-top:.5rem">
+    <button class="botao claro mini" style="margin-top:.4rem">Enviar estoque</button>
+  </form>
+  {% endfor %}
+</div>
+<p class="pequeno suave">Colunas aceitas: EAN, Código, Descrição, Estoque, Lote, Validade, Custo, Preço. Uma linha por lote.</p>
+{% endblock %}

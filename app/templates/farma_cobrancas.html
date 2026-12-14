@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Cobrança de compras acima do PF{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('farma.hoje') }}">← Farmácia</a></p>
+<h1>Compras acima do preço fábrica (PF)</h1>
+<p class="suave">O PF da CMED é o preço máximo que o distribuidor pode cobrar da farmácia. O sistema confere cada nota de compra dos últimos 6 meses e monta o pedido de crédito pronto para enviar a cada distribuidor.</p>
+{% if not resumo_cmed.itens %}<div class="aviso info">A tabela CMED ainda não foi carregada. Assim que entrar, a conferência acontece sozinha.</div>{% endif %}
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+  <div class="cartao"><div class="numero vermelho">{{ total|brl }}</div><div class="rotulo">cobrado a mais</div></div>
+  <div class="cartao"><div class="numero">{{ grupos|length }}</div><div class="rotulo">distribuidor(es)</div></div>
+</div>
+{% for gr in grupos %}
+<div class="cartao" style="margin-top:1rem">
+  <h3 style="margin-top:0">{{ gr.nome }} <span class="pequeno suave">{{ gr.cnpj|cnpj if gr.cnpj }}</span> · <span class="vermelho">{{ gr.total|brl }}</span></h3>
+  <table><thead><tr><th>Nota</th><th>Produto</th><th class="num">Pago</th><th class="num">PF</th><th class="num">Qtd</th><th class="num">A mais</th></tr></thead><tbody>
+  {% for a in gr.itens[:40] %}<tr><td><a href="{{ url_for('web.nota', nid=a.r.nota_id) }}">{{ a.r.numero }}</a> <span class="pequeno suave">{{ a.r.d }}</span></td><td>{{ a.r.descricao }}</td><td class="num">{{ a.r.v_unit|brl }}</td><td class="num">{{ a.ref|brl }}</td><td class="num">{{ (a.r.qtd or 0)|int }}</td><td class="num">{{ a.excesso|brl }}</td></tr>{% endfor %}
+  </tbody></table>
+  <details style="margin-top:.6rem"><summary><b>Mensagem pronta para o distribuidor</b></summary>
+    <textarea rows="10" style="width:100%" readonly onclick="this.select()">{{ gr.texto }}</textarea>
+    <button type="button" class="botao mini" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='Copiado!'">Copiar</button>
+  </details>
+</div>
+{% else %}
+<div class="cartao" style="margin-top:1rem">Nenhuma compra acima do PF encontrada. Ótimo sinal!</div>
+{% endfor %}
+{% endblock %}

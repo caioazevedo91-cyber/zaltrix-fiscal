@@ -339,3 +339,72 @@ CREATE TABLE IF NOT EXISTS perfumaria_base (
     aprovacoes INTEGER NOT NULL DEFAULT 1,
     atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- ===================== FARMÁCIA (5.0) =====================
+-- Lote e validade de cada item das notas (grupo rastro, obrigatório para medicamentos)
+CREATE TABLE IF NOT EXISTS lotes_nota (
+    id INTEGER PRIMARY KEY,
+    nota_id INTEGER NOT NULL REFERENCES notas(id) ON DELETE CASCADE,
+    n_item INTEGER, ean TEXT, codigo TEXT, descricao TEXT,
+    lote TEXT, qtd REAL, fabricacao TEXT, validade TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_lotes_nota ON lotes_nota (nota_id);
+
+-- Tabela CMED (Anvisa): preço fábrica (PF) e preço máximo ao consumidor (PMC) por alíquota de ICMS
+CREATE TABLE IF NOT EXISTS cmed (
+    ean TEXT PRIMARY KEY,
+    ggrem TEXT, registro TEXT, produto TEXT, apresentacao TEXT, laboratorio TEXT, substancia TEXT,
+    classe TEXT, tipo TEXT, regime TEXT, tarja TEXT,
+    lista TEXT,                          -- Positiva, Negativa, Neutra (crédito de PIS/Cofins)
+    restricao_hospitalar TEXT,
+    pf_sem REAL, pf TEXT, pmc TEXT        -- pf/pmc: JSON {"18": 12.34, ...}
+);
+
+-- Estoque informado pela loja (planilha do sistema da farmácia)
+CREATE TABLE IF NOT EXISTS estoque (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+    ean TEXT, codigo TEXT NOT NULL, descricao TEXT,
+    qtd REAL, lote TEXT NOT NULL DEFAULT '', validade TEXT,
+    custo REAL, preco REAL,
+    atualizado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (empresa_id, codigo, lote)
+);
+CREATE INDEX IF NOT EXISTS ix_estoque ON estoque (empresa_id, ean);
+
+-- Clientes (consentimento para WhatsApp, LGPD) e lembretes de recompra
+CREATE TABLE IF NOT EXISTS clientes (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    cpf TEXT NOT NULL, nome TEXT, telefone TEXT,
+    aceita_whatsapp INTEGER NOT NULL DEFAULT 0,
+    atualizado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (escritorio_id, cpf)
+);
+CREATE TABLE IF NOT EXISTS lembretes (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    cpf TEXT NOT NULL, ean TEXT NOT NULL, data_prevista TEXT NOT NULL,
+    status TEXT NOT NULL,              -- enviado, ignorado
+    usuario_id INTEGER, criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (escritorio_id, cpf, ean, data_prevista)
+);
+
+-- Classificação padrão da central (redes e franquias): vale para todas as lojas pelo código de barras
+CREATE TABLE IF NOT EXISTS padrao_classificacao (
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    ean TEXT NOT NULL,
+    descricao TEXT, cst TEXT NOT NULL, cclasstrib TEXT NOT NULL,
+    usuario_id INTEGER, atualizado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (escritorio_id, ean)
+);
+-- Campanhas (recompra, sumidos, sazonais) enviadas ao CRM
+CREATE TABLE IF NOT EXISTS campanhas (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER REFERENCES empresas(id) ON DELETE SET NULL,
+    tipo TEXT NOT NULL, nome TEXT NOT NULL, mensagem TEXT NOT NULL,
+    publico INTEGER NOT NULL DEFAULT 0, destino TEXT, resultado TEXT,
+    usuario_id INTEGER, criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);

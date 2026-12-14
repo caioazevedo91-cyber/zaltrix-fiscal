@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titulo %}Preços e CMED{% endblock %}
+{% block conteudo %}
+<h1>Preços e CMED</h1>
+<p class="suave">Confere cada venda contra o preço máximo ao consumidor (PMC) da CMED, mostra onde há folga até o teto e separa a receita pela lista do PIS/Cofins.</p>
+{% include "_farma_lojas.html" %}
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+  <div class="cartao">
+    <h3 style="margin-top:0">Tabela CMED</h3>
+    {% if resumo.itens %}<p>{{ resumo.itens|inteiro }} apresentações · publicação {{ resumo.publicacao }}<br><span class="pequeno suave">{{ resumo.negativa|inteiro }} na lista negativa e {{ resumo.positiva|inteiro }} na positiva (monofásicos)</span></p>
+    {% else %}<p class="suave">Ainda não carregada.</p>{% endif %}
+    {% if usuario.superadmin %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('farma.cmed_importar') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="file" name="arquivo" accept=".xls,.xlsx,.csv" required>
+      <label class="pequeno">Data da publicação <input type="date" name="publicacao"></label>
+      <button class="botao mini">Atualizar CMED</button>
+    </form>
+    <p class="pequeno suave">Baixe a "Lista de preços de medicamentos" no site da Anvisa (CMED) e envie aqui. Vale para todos os clientes.</p>
+    {% endif %}
+  </div>
+  <form class="cartao" method="post" action="{{ url_for('farma.aliquota') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="loja" value="{{ loja.id }}">
+    <h3 style="margin-top:0">ICMS dos medicamentos</h3>
+    <p class="pequeno suave">O PMC muda conforme a alíquota de ICMS do estado. Confirme com o contador a alíquota de {{ loja.razao_social }} ({{ loja.uf or 'UF não cadastrada' }}).</p>
+    <div style="display:flex;gap:.4rem;align-items:end"><div><label class="pequeno" for="aliquota">Alíquota (%)</label>
+      <input id="aliquota" name="aliquota" value="{{ g_.aliquota|num(1) }}" style="max-width:100px" inputmode="decimal"></div><button class="botao claro mini">Salvar</button></div>
+  </form>
+</div>
+
+{% if not g_.tem_cmed and not resumo.itens %}
+<div class="aviso info" style="margin-top:1rem">Sem a tabela CMED, o controle de preço não funciona. Assim que a equipe Zaltrix carregar a tabela do mês, tudo aparece aqui sozinho.</div>
+{% else %}
+<div class="grade" style="margin-top:1rem">
+  <div class="cartao"><div class="numero vermelho">{{ (g_.acima|length + g_.cadastrados|length)|inteiro }}</div><div class="rotulo">produtos acima do PMC</div></div>
+  <div class="cartao"><div class="numero">{{ g_.acima|sum(attribute='excesso')|brl }}</div><div class="rotulo">cobrado acima do teto ({{ g_.periodo[0]|data }} a {{ g_.periodo[1]|data }})</div></div>
+  <div class="cartao"><div class="numero">{{ g_.folga|length }}</div><div class="rotulo">vendidos 25% ou mais abaixo do teto</div></div>
+  <div class="cartao"><div class="numero">{{ (g_.receita_lista.get('Negativa', 0) + g_.receita_lista.get('Positiva', 0))|brl }}</div><div class="rotulo">receita monofásica (separar no PGDAS se for Simples)</div></div>
+</div>
+
+<h2>Vendas acima do preço máximo (PMC)</h2>
+{% if g_.acima %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Produto</th><th class="num">Maior preço</th><th class="num">PMC ({{ g_.aliquota|num(1) }}%)</th><th class="num">Vendas</th><th class="num">Excesso</th><th>Última</th></tr></thead>
+  <tbody>{% for a in g_.acima[:200] %}<tr><td>{{ a.descricao }}<br><span class="pequeno suave">{{ a.ean }}</span></td><td class="num vermelho">{{ a.preco|brl }}</td><td class="num">{{ a.pmc|brl }}</td><td class="num">{{ a.vezes }}</td><td class="num">{{ a.excesso|brl }}</td><td><a href="{{ url_for('web.nota', nid=a.nota_id) }}">{{ a.ultima|data }}</a></td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="suave">Nenhuma venda acima do PMC no período. 👍</p>{% endif %}
+
+{% if g_.cadastrados %}
+<h2>Preço cadastrado acima do PMC</h2>
+<div class="tabela-wrap"><table><thead><tr><th>Produto</th><th class="num">Preço no cadastro</th><th class="num">PMC</th></tr></thead>
+<tbody>{% for a in g_.cadastrados[:200] %}<tr><td>{{ a.descricao }}<br><span class="pequeno suave">{{ a.ean }}</span></td><td class="num vermelho">{{ a.preco|brl }}</td><td class="num">{{ a.pmc|brl }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+
+{% if g_.folga %}
+<h2>Folga até o teto</h2>
+<p class="suave pequeno">Itens vendidos bem abaixo do PMC. Se a concorrência permitir, há espaço para recompor margem.</p>
+<div class="tabela-wrap"><table><thead><tr><th>Produto</th><th class="num">Menor preço praticado</th><th class="num">PMC</th><th class="num">Folga</th><th class="num">Qtd vendida</th></tr></thead>
+<tbody>{% for f in g_.folga[:50] %}<tr><td>{{ f.descricao }}</td><td class="num">{{ f.preco|brl }}</td><td class="num">{{ f.pmc|brl }}</td><td class="num">{{ ((1 - f.preco / f.pmc) * 100)|num(0) }}%</td><td class="num">{{ f.qtd|num(0) }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% if g_.receita_lista %}
+<h2>Receita por lista do PIS/Cofins</h2>
+<div class="tabela-wrap"><table><tbody>{% for k, v in g_.receita_lista.items() %}<tr><td>{{ k }}</td><td class="num">{{ v|brl }}</td><td class="pequeno suave">{{ 'Monofásico: PIS/Cofins já recolhido na indústria' if k in ('Negativa','Positiva') else 'Tributação normal de PIS/Cofins' if k == 'Neutra' else '' }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% if g_.sem_cmed %}<p class="pequeno suave">{{ g_.sem_cmed }} código(s) de barras vendidos não estão na CMED (perfumaria, correlatos ou EAN diferente).</p>{% endif %}
+{% endif %}
+{% endblock %}

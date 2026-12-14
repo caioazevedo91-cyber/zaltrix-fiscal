@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titulo %}Campanhas{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('farma.hoje') }}">← Farmácia</a></p>
+<h1>Campanhas no WhatsApp</h1>
+<p class="suave">Escolha o público, ajuste a mensagem e envie pelo CRM, baixe a lista ou clique para mandar um a um. Só entra quem autorizou receber mensagens (LGPD), e toda mensagem tem a opção SAIR. Campanhas de data comemorativa ficam com perfumaria, dermocosméticos e higiene — medicamento não entra em propaganda.</p>
+
+<h3>Próximas datas</h3>
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+{% for s in sazonais %}<a class="cartao" href="{{ url_for('farma.campanhas', tipo='sazonal', sazonal=s.chave, loja=empresa_id or '') }}" style="{{ 'border-left:5px solid #f79009' if s.hora }}">
+  <b>{{ s.nome }}</b><br><span class="pequeno suave">{{ s.data.strftime('%d/%m') }} · faltam {{ s.faltam }} dias{% if s.hora %} · <b>hora de começar</b>{% endif %}</span></a>{% endfor %}
+</div>
+
+<form method="get" class="cartao" style="margin-top:1rem">
+  <div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    <label>Público<select name="tipo" onchange="this.form.submit()">{% for k, v in tipos.items() %}<option value="{{ k }}" {{ 'selected' if k == tipo }}>{{ v }}</option>{% endfor %}</select></label>
+    {% if tipo == 'sazonal' %}<label>Data<select name="sazonal" onchange="this.form.submit()">{% for s in sazonais %}<option value="{{ s.chave }}" {{ 'selected' if sazonal and s.chave == sazonal.chave }}>{{ s.nome }} ({{ s.data.strftime('%d/%m') }})</option>{% endfor %}</select></label>{% endif %}
+    {% if lojas|length > 1 and not g.empresa_restrita %}<label>Loja<select name="loja" onchange="this.form.submit()"><option value="">Todas as lojas (campanha da central)</option>{% for l in lojas %}<option value="{{ l.id }}" {{ 'selected' if l.id == empresa_id }}>{{ l.razao_social }}</option>{% endfor %}</select></label>{% endif %}
+    {% if tipo == 'sumidos' %}<label><input type="checkbox" name="imposto_menor" value="1" {{ 'checked' if imposto_menor }} onchange="this.form.submit()"> Avisar que o imposto ficou menor <span class="pequeno suave">(só se a loja baixou os preços)</span></label>{% endif %}
+  </div>
+</form>
+
+<form method="post" class="cartao" style="margin-top:1rem">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="tipo" value="{{ tipo }}">
+  <input type="hidden" name="loja" value="{{ empresa_id or '' }}"><input type="hidden" name="sazonal" value="{{ sazonal.chave if sazonal else '' }}">
+  <input type="hidden" name="imposto_menor" value="{{ '1' if imposto_menor }}">
+  <h3 style="margin-top:0">{{ nome }}</h3>
+  <p><b>{{ total }}</b> cliente(s) com autorização{% if sem_autorizacao %} · <span class="suave">{{ sem_autorizacao }} ficaram de fora por não terem autorizado ou não terem telefone — <a href="{{ url_for('farma.clientes') }}">cadastrar autorização</a></span>{% endif %}</p>
+  <label>Mensagem <span class="pequeno suave">({nome} e {produto} são trocados automaticamente)</span><textarea name="mensagem" rows="4" style="width:100%">{{ texto }}</textarea></label>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
+    <button class="botao" name="destino" value="crm" {{ 'disabled' if not total }}>Enviar para o CRM</button>
+    <button class="botao secundario" name="destino" value="planilha" {{ 'disabled' if not total }}>Baixar lista (Excel)</button>
+    <button class="botao secundario" name="destino" value="ver">Atualizar a prévia</button>
+  </div>
+</form>
+
+{% if contatos %}
+<table style="margin-top:1rem"><thead><tr><th>Cliente</th><th>Loja</th><th>Motivo</th><th>Mensagem</th><th></th></tr></thead><tbody>
+{% for c in contatos[:150] %}<tr><td>{{ c.nome or '—' }}<br><span class="pequeno suave">{{ c.telefone }}</span></td><td class="pequeno">{{ c.loja }}</td><td class="pequeno">{{ c.produto }} {{ c.detalhe }}</td><td class="pequeno">{{ c.mensagem }}</td><td><a class="botao mini" href="{{ c.link }}" target="_blank" rel="noopener">WhatsApp</a></td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+
+{% if not g.empresa_restrita and usuario.papel == 'dono' %}
+<details class="cartao" style="margin-top:1rem" {{ 'open' if not crm_ligado }}><summary><b>Integração com o CRM</b> {{ '· ligado ✓' if crm_ligado else '· desligado' }}</summary>
+  <p class="pequeno suave">No Zaltrix CRM: Configurações → API externa → copie o endereço e a chave (começa com zx_). A campanha chega lá pronta, com a lista e a mensagem de cada cliente, e o disparo é feito pelo CRM respeitando quem pediu para sair.</p>
+  <form method="post" action="{{ url_for('farma.campanhas_crm') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>Endereço da API<input name="crm_url" value="{{ escritorio.crm_url or '' }}" placeholder="https://xxxx.supabase.co/functions/v1/api-externa" style="width:100%"></label>
+    <label>Chave<input name="crm_chave" value="{{ '••••••••' if escritorio.crm_chave }}" placeholder="zx_..." autocomplete="off" style="width:100%"></label>
+    <button class="botao mini">Salvar</button> {% if crm_ligado %}<button class="botao mini secundario" name="desligar" value="1">Desligar</button>{% endif %}
+  </form>
+</details>
+{% endif %}
+
+{% if historico %}
+<h3>Últimas campanhas</h3>
+<table><thead><tr><th>Quando</th><th>Campanha</th><th class="num">Público</th><th>Destino</th></tr></thead><tbody>
+{% for h in historico %}<tr><td class="pequeno">{{ h.criado_em }}</td><td>{{ h.nome }}</td><td class="num">{{ h.publico }}</td><td>{{ 'CRM' if h.destino == 'crm' else 'Planilha' }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+{% endblock %}

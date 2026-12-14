@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Rede{% endblock %}
+{% block conteudo %}
+<h1>Rede</h1>
+<p class="suave">Todas as lojas lado a lado (últimos 30 dias de vendas de cada uma) e os produtos com preço diferente entre lojas.</p>
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ linhas|length }}</div><div class="rotulo">lojas</div></div>
+  <div class="cartao"><div class="numero">{{ tot.vendas|brl }}</div><div class="rotulo">vendas</div></div>
+  <div class="cartao"><div class="numero">{{ tot.cupons|inteiro }}</div><div class="rotulo">cupons</div></div>
+  <div class="cartao"><div class="numero">{{ divergentes|length }}</div><div class="rotulo">produtos com preço diferente</div></div>
+</div>
+<div class="tabela-wrap" style="margin-top:1rem"><table>
+  <thead><tr><th>Loja</th><th class="num">Vendas</th><th class="num">Ticket médio</th><th class="num">Acima do PMC</th><th class="num">Vencendo (R$)</th><th class="num">Em falta</th><th class="num">Notas com erro</th></tr></thead>
+  <tbody>{% for l in linhas %}<tr>
+    <td><a href="{{ url_for('web.empresa', eid=l.e.id) }}">{{ l.e.razao_social }}</a><br><span class="pequeno suave">{{ l.e.cnpj|cnpj }}</span></td>
+    <td class="num">{{ l.vendas|brl }}</td><td class="num">{{ l.ticket|brl }}</td>
+    <td class="num {{ 'vermelho' if l.acima_pmc }}">{{ l.acima_pmc }}</td><td class="num">{{ l.vencendo|brl }}</td>
+    <td class="num">{{ l.rupturas }}</td><td class="num">{{ l.criticas }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if divergentes %}
+<h2>Mesmo produto, preço diferente</h2>
+<p class="suave pequeno">Preço médio de venda por loja (diferença acima de 5%). Padronize ou confirme se é estratégia local.</p>
+<div class="tabela-wrap"><table><thead><tr><th>Produto</th><th>Preço por loja</th><th class="num">Diferença</th></tr></thead>
+<tbody>{% for d in divergentes %}<tr><td>{{ d.descricao }}<br><span class="pequeno suave">{{ d.ean }}</span></td>
+<td class="pequeno">{% for loja, p in d.lojas.items() %}{{ loja }}: <b>{{ p|brl }}</b>{{ '' if loop.last else ' · ' }}{% endfor %}</td><td class="num">{{ d.dif|num(0) }}%</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

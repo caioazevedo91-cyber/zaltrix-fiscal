@@ -1,0 +1,6 @@
+{% if lojas|length > 1 %}
+<form class="filtros" method="get" style="margin:.4rem 0 1rem">
+  {% for k, v in request.args.items() if k != 'loja' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <select name="loja" onchange="this.form.submit()">{% for l in lojas %}<option value="{{ l.id }}" {{ 'selected' if loja and l.id == loja.id }}>{{ l.razao_social }}</option>{% endfor %}</select>
+</form>
+{% endif %}

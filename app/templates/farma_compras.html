@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Compras{% endblock %}
+{% block conteudo %}
+<h1>Compras inteligentes</h1>
+<p class="suave">Quanto comprar (pela média de vendas), do que você já está sem e de qual distribuidor sai mais barato, com o histórico das suas notas.</p>
+{% include "_farma_lojas.html" %}
+<div class="grade">
+  <div class="cartao"><div class="numero vermelho">{{ rupturas }}</div><div class="rotulo">em falta e vendendo</div></div>
+  <div class="cartao"><div class="numero">{{ itens_compra }}</div><div class="rotulo">itens para repor</div></div>
+  <div class="cartao"><div class="numero verde">{{ economia|brl }}</div><div class="rotulo">economia comprando do mais barato</div></div>
+  <div class="cartao"><div class="numero">{{ alertas|selectattr('tipo', 'equalto', 'acima_pf')|list|length }}</div><div class="rotulo">compras acima do PF</div></div>
+</div>
+<form class="filtros" method="get" style="margin-top:1rem">
+  <input type="hidden" name="loja" value="{{ loja.id }}">
+  <label class="pequeno">Comprar para <input name="cobertura" value="{{ dias_alvo }}" style="max-width:60px" inputmode="numeric"> dias</label>
+  <button class="botao claro mini">Recalcular</button>
+  <a class="botao mini" href="{{ url_for('farma.pedido', loja=loja.id, cobertura=dias_alvo) }}">Baixar pedido por distribuidor</a>
+</form>
+{% set comprar = rep|selectattr('sugestao')|list %}
+{% if comprar %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Produto</th><th class="num">Venda/dia</th><th class="num">Estoque</th><th class="num">Dura</th><th class="num">Comprar</th><th>Melhor distribuidor</th></tr></thead>
+  <tbody>{% for r in comprar[:300] %}
+  <tr><td>{% if r.ruptura %}<span class="selo critico">Em falta</span> {% endif %}{{ r.descricao }}<br><span class="pequeno suave">{{ r.chave.replace('C:', 'cód. ') }} · estoque {{ 'da planilha' if r.fonte == 'planilha' else 'estimado' }}</span></td>
+    <td class="num">{{ r.media_dia|num(1) }}</td><td class="num">{{ r.estoque|num(0) }}</td>
+    <td class="num">{{ (r.cobertura|num(0) ~ ' dias') if r.cobertura is not none else '—' }}</td><td class="num"><b>{{ r.sugestao }}</b></td>
+    <td>{% if r.melhor %}{{ r.melhor.nome }}<br><span class="pequeno suave">{{ r.melhor.preco|brl }} · {{ r.melhor.data|data }}{% if r.opcoes > 1 %} · melhor de {{ r.opcoes }}{% endif %}</span>{% else %}<span class="suave">sem compra registrada</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<div class="cartao"><p>Nada para repor com {{ dias_alvo }} dias de cobertura.</p></div>{% endif %}
+
+<h2>Alertas nas compras</h2>
+{% if alertas %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Nota</th><th>Produto</th><th>O que aconteceu</th><th class="num">Pago a mais</th></tr></thead>
+  <tbody>{% for a in alertas %}<tr><td><a href="{{ url_for('web.nota', nid=a.r.nota_id) }}">{{ a.r.numero }}</a><br><span class="pequeno suave">{{ a.r.emit_nome }} · {{ a.r.d|data }}</span></td>
+    <td>{{ a.r.descricao }}</td><td><span class="selo {{ a.sev }}">{{ 'Acima do PF' if a.tipo == 'acima_pf' else 'Aumento' }}</span><br><span class="pequeno">{{ a.texto }}</span></td><td class="num">{{ a.excesso|brl }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="suave">Nenhum preço acima do PF nem aumento forte nos últimos 90 dias.</p>{% endif %}
+{% endblock %}
