@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Tabela CMED · Administração{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('admin.inicio') }}">Administração</a> ›</p>
+<h1>Tabela CMED (preço máximo de medicamentos)</h1>
+<p class="suave">A Anvisa publica todo mês a lista de preços de medicamentos (PF e PMC por alíquota de ICMS). Baixe a planilha em <b>gov.br/anvisa › CMED › Listas de preços</b> e envie aqui. A tabela vale para todas as farmácias da plataforma.</p>
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ total or 0 }}</div><div class="rotulo">códigos de barras carregados</div></div>
+  <div class="cartao"><div class="numero" style="font-size:1.1rem">{{ cmed_versao or 'nenhuma' }}</div><div class="rotulo">versão atual</div></div>
+</div>
+<div class="cartao" style="margin-top:1rem">
+  <form method="post" enctype="multipart/form-data" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:0">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="file" name="arquivo" accept=".xlsx,.csv" required>
+    <input type="text" name="versao" placeholder="Versão (ex.: CMED dezembro/2026)" style="max-width:280px">
+    <button class="botao">Importar tabela</button>
+  </form>
+  <p class="suave pequeno" style="margin:.6rem 0 0">Aceita .xlsx e .csv. Se a Anvisa publicar em .xls, abra no Excel e salve como .xlsx. A importação substitui a tabela anterior.</p>
+</div>
+{% if amostra %}
+<h2>Amostra</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>EAN</th><th>Produto</th><th>Laboratório</th><th class="num">PF 18%</th><th class="num">PMC 18%</th></tr></thead>
+  <tbody>{% for a in amostra %}<tr><td class="mono">{{ a.ean }}</td><td>{{ a.produto }}<br><span class="suave pequeno">{{ a.apresentacao }}</span></td><td>{{ a.laboratorio }}</td>
+    <td class="num">{{ a.precos.pf.get('18')|brl if a.precos.pf.get('18') else '—' }}</td><td class="num">{{ a.precos.pmc.get('18')|brl if a.precos.pmc.get('18') else '—' }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

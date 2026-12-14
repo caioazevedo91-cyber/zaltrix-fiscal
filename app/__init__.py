@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "4.2.1"
+VERSAO = "5.0.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -46,6 +46,8 @@ def create_app(config: dict | None = None) -> Flask:
     from .gestao import bp as gestao_bp
     from .web_emissao import bp as emissao_bp
     from .web_captura import bp as captura_bp
+    from .farma_web import bp as farma_bp
+    from .whatsapp import bp as whatsapp_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(web_bp)
@@ -56,6 +58,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(gestao_bp)
     app.register_blueprint(emissao_bp)
     app.register_blueprint(captura_bp)
+    app.register_blueprint(farma_bp)
+    app.register_blueprint(whatsapp_bp)
 
     app.config.setdefault("ROTINA_AUTOMATICA", not app.config.get("TESTING")
                           and os.environ.get("ROTINA_AUTOMATICA", "1") == "1")
@@ -74,7 +78,7 @@ def create_app(config: dict | None = None) -> Flask:
             except Exception:
                 app.logger.exception("Falha ao iniciar a busca na SEFAZ")
         carregar_usuario()
-        if request.method == "POST" and not request.path.startswith("/api/"):
+        if request.method == "POST" and not request.path.startswith(("/api/", "/whatsapp/webhook")):
             enviado = request.form.get("csrf") or request.headers.get("X-CSRF")
             if not enviado or not secrets.compare_digest(enviado, session.get("csrf", "")):
                 abort(400, "Formulário expirado. Volte, recarregue a página e tente de novo.")

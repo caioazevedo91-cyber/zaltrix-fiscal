@@ -78,6 +78,18 @@
     <input type="text" name="webhook_url" value="{{ escritorio.webhook_url or '' }}" placeholder="https://..." style="max-width:460px">
     <button class="botao claro mini">Salvar</button>
   </form>
+  <p class="suave pequeno" style="margin-top:.6rem">A mesma URL recebe as <b>campanhas de WhatsApp</b> (tipo <span class="mono">campanha</span>), com CPF, nome, produto e a mensagem pronta de cada cliente.</p>
+</div>
+<h2>Comparativo anônimo de preços</h2>
+<div class="cartao">
+  {% set part = comparativo_ativo(escritorio) %}
+  <p>Cada empresa vê o próprio preço de venda, o custo de compra e a classificação tributária comparados com a mediana de outras empresas que vendem o mesmo código de barras. Só aparecem produtos com pelo menos 3 outras empresas e nenhum nome, CNPJ ou fornecedor é mostrado.</p>
+  <p><b>Situação:</b> {% if part %}<span class="selo ok">participando</span>{% else %}<span class="selo neutro">fora do comparativo</span>{% endif %}</p>
+  {% if usuario.papel == 'dono' or usuario.superadmin %}
+  <form method="post" action="{{ url_for('farma.comparativo_participar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="participar" value="{{ '0' if part else '1' }}">
+    <button class="botao claro mini">{{ 'Sair do comparativo' if part else 'Participar do comparativo' }}</button>
+  </form>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

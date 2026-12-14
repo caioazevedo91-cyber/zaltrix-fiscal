@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Comparativo de preços · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno">{% if not g.empresa_restrita %}<a href="{{ url_for('web.painel') }}">Painel</a> ›{% endif %} <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<h1>Comparativo anônimo</h1>
+<p class="suave">Seu preço de venda, seu custo de compra e sua classificação tributária comparados com outras empresas que vendem o mesmo código de barras (últimos 6 meses). Ninguém vê o nome, o CNPJ ou o fornecedor de ninguém.</p>
+{% if fora %}
+<div class="aviso info">O escritório saiu do comparativo. Para voltar, o dono da conta clica em "Participar do comparativo" em <a href="{{ url_for('web.equipe') }}">Equipe e API</a>.</div>
+{% elif not r.comparaveis %}
+<div class="cartao"><p>Ainda não há empresas suficientes vendendo os mesmos produtos para comparar. Para manter o anonimato, cada produto precisa de pelo menos {{ r.min }} outras empresas. {% if not r.produtos %}Envie os XML de venda e de compra desta empresa.{% endif %}</p></div>
+{% else %}
+<div class="grade">
+  <div class="cartao {{ 'destaque' if r.economia }}"><div class="numero">{{ r.economia|brl }}</div><div class="rotulo">economia possível na compra, pagando a mediana do mercado</div></div>
+  <div class="cartao"><div class="numero {{ 'vermelho' if r.divergentes }}">{{ r.divergentes }}</div><div class="rotulo">produtos com classificação de IBS/CBS diferente da maioria</div></div>
+  <div class="cartao"><div class="numero">{{ r.acima }}</div><div class="rotulo">produtos vendidos mais de 5% acima da mediana</div></div>
+  <div class="cartao"><div class="numero">{{ r.comparaveis }}<span class="suave" style="font-size:1rem"> / {{ r.produtos }}</span></div><div class="rotulo">produtos comparados · {{ r.escopo }}</div></div>
+</div>
+<div class="tabela-wrap" style="margin-top:1rem"><table>
+  <thead><tr><th>Produto</th><th class="num">Sua venda</th><th class="num">Mediana venda</th><th class="num">Seu custo</th><th class="num">Mediana custo</th><th class="num">Melhores compras</th><th class="num">Economia</th><th>Classificação</th></tr></thead>
+  <tbody>{% for l in r.linhas %}<tr>
+    <td><b>{{ l.descricao }}</b><br><span class="suave pequeno mono">{{ l.ean }}</span></td>
+    {% if l.venda %}<td class="num">{{ l.venda.meu|brl }}</td><td class="num">{{ l.venda.mediana|brl }}<br><span class="pequeno {{ 'vermelho-t' if l.venda.dif_pct > 5 else ('verde-t' if l.venda.dif_pct < -5 else 'suave') }}">{{ '+' if l.venda.dif_pct > 0 }}{{ l.venda.dif_pct|num(1) }}%</span></td>{% else %}<td class="num suave">—</td><td class="num suave">—</td>{% endif %}
+    {% if l.compra %}<td class="num">{{ l.compra.meu|brl }}</td><td class="num">{{ l.compra.mediana|brl }}<br><span class="pequeno {{ 'vermelho-t' if l.compra.dif_pct > 3 else 'suave' }}">{{ '+' if l.compra.dif_pct > 0 }}{{ l.compra.dif_pct|num(1) }}%</span></td><td class="num">{{ l.compra.melhor|brl }}</td><td class="num">{% if l.compra.economia %}<b>{{ l.compra.economia|brl }}</b>{% else %}—{% endif %}</td>
+    {% else %}<td class="num suave">—</td><td class="num suave">—</td><td class="num suave">—</td><td class="num suave">—</td>{% endif %}
+    <td>{% if l.classificacao %}{% if l.classificacao.diverge %}<span class="selo critico">a sua: {{ l.classificacao.minha }}</span><br><span class="pequeno">{{ l.classificacao.pct }}% usam <b>{{ l.classificacao.maioria }}</b></span>{% else %}<span class="selo ok">{{ l.classificacao.maioria }}</span> <span class="suave pequeno">{{ l.classificacao.pct }}%</span>{% endif %}{% else %}<span class="suave">—</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+<p class="suave pequeno" style="margin-top:.8rem">"Melhores compras" é o preço do quarto das empresas que compram mais barato: mostre ao seu distribuidor na negociação. Classificação diferente da maioria não é erro certo, mas merece revisão em <a href="{{ url_for('web.produtos', eid=e.id) }}">Produtos</a>.</p>
+{% endif %}
+{% endblock %}

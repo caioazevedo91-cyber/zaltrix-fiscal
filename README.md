@@ -1,6 +1,23 @@
-# Zaltrix Fiscal 3.0
+# Zaltrix Fiscal 5.0
 
 Sistema online (SaaS) da reforma tributária para escritórios de contabilidade e empresas de qualquer setor: audita o IBS e a CBS das notas fiscais (NF-e e NFC-e), organiza a rotina do contador e mostra a receita de consultoria que cada cliente pode gerar, com um copiloto de IA que consulta a carteira e cria tarefas.
+
+## Novidades da versão 5.0 (farmácias)
+
+| Módulo | O que faz |
+| --- | --- |
+| Guardião do preço máximo (CMED) | Confere cada venda contra o PMC e cada compra contra o PF da tabela CMED da Anvisa, pelo código de barras e na alíquota de ICMS da empresa. Mostra o valor cobrado acima do teto, o valor pago a mais a cada distribuidor (com a cobrança pronta no WhatsApp ou e-mail) e os remédios vendidos bem abaixo do teto (margem possível) |
+| Campanhas de WhatsApp tiradas das notas | Pelas NFC-e com CPF: clientes de remédio de uso contínuo cuja recompra está vencendo, clientes sumidos e clientes de remédio com imposto menor na reforma. Gera a mensagem de cada cliente e envia ao CRM pelo webhook (ou planilha) |
+| Comparativo anônimo | Preço de venda, custo de compra e classificação de IBS/CBS de cada produto contra a mediana de outras empresas que vendem o mesmo código de barras (mínimo de 3, sem nomes). Mostra a economia possível na compra e os produtos classificados diferente da maioria |
+| Consultor fiscal no WhatsApp | O dono da empresa pergunta no WhatsApp ("quanto pago de imposto na dipirona?", "tem nota com erro?") e o copiloto responde só com os dados daquela empresa. Funciona em modo de teste sem as chaves da Meta |
+| Copiloto | Quatro ferramentas novas: imposto de um produto (2026, 2027 e 2033), preço máximo, comparativo e clientes para campanha, também no modo básico (sem chave de IA) |
+
+### Como ligar (equipe da plataforma)
+
+1. **Tabela CMED:** em Administração › Tabela CMED, envie a lista de preços de medicamentos da Anvisa (.xlsx ou .csv). Repita todo mês, quando a Anvisa publicar a nova lista. A demonstração vem com uma tabela fictícia, marcada como EXEMPLO.
+2. **WhatsApp:** na Meta (developers.facebook.com › WhatsApp › Cloud API), crie o app e o número. No Render, em Environment, preencha `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_VERIFY_TOKEN` (uma senha que você inventa) e `WHATSAPP_APP_SECRET`. Na Meta, cadastre o webhook `https://SEU-SITE/whatsapp/webhook` com a mesma senha e assine o campo `messages`.
+3. **Celular dos clientes:** em cada empresa › Reforma e diagnóstico › Celular (WhatsApp).
+4. **CRM:** a URL do webhook em Equipe e API recebe as campanhas (`"tipo": "campanha"`, com CPF, nome, produto e mensagem de cada cliente).
 
 ## Novidades da versão 3.0
 

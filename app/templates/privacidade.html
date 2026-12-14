@@ -10,7 +10,7 @@
 <li><b>Cadastro:</b> nome, e-mail e senha (guardada só em formato criptografado) de quem usa o sistema, e nome do escritório.</li>
 <li><b>Dados das empresas atendidas:</b> CNPJ, razão social, regime tributário, setor e UF.</li>
 <li><b>Notas fiscais enviadas:</b> o conteúdo dos arquivos XML (emitente, destinatário, produtos, valores e tributos), usado para a conferência.</li>
-<li><b>Mensagens ao assistente:</b> as perguntas feitas ao Copiloto e as respostas.</li>
+<li><b>Mensagens ao assistente:</b> as perguntas feitas ao Copiloto e as respostas, inclusive as recebidas pelo WhatsApp (número de celular, pergunta e resposta).</li>
 <li><b>Dados técnicos:</b> registros de acesso (data, hora e ações) para segurança.</li>
 </ul>
 <p>Não usamos localização, contatos, câmera, microfone nem dados de pagamento do celular. Não há anúncios nem rastreamento para publicidade.</p>
@@ -18,11 +18,14 @@
 <ul>
 <li>Conferir as notas, gerar relatórios, tarefas, alertas e simulações pedidos pelo usuário.</li>
 <li>Manter a conta funcionando com segurança e dar suporte.</li>
+<li><b>Campanhas:</b> montar, a pedido da empresa, listas de clientes (CPF, nome e produto comprado, tirados das notas dela) para o CRM da própria empresa enviar mensagens a quem consentiu.</li>
+<li><b>Comparativo anônimo:</b> calcular medianas de preço e de classificação por código de barras com dados de várias empresas. Só aparecem números agregados de pelo menos 3 outras empresas, sem nome, CNPJ, fornecedor ou dado de consumidor. O escritório pode sair do comparativo em Equipe e API.</li>
 </ul>
 <h2>Com quem compartilhamos</h2>
 <ul>
 <li><b>Hospedagem:</b> os dados ficam em servidores de nuvem contratados pela Zaltrix (Render).</li>
 <li><b>Inteligência artificial:</b> quando o escritório ativa o Copiloto com IA, a pergunta e os dados necessários para respondê-la são enviados ao provedor de IA (Anthropic) apenas para gerar a resposta, sem uso para treinar modelos.</li>
+<li><b>WhatsApp (Meta):</b> quando o consultor no WhatsApp está ligado, a resposta é enviada pela API oficial do WhatsApp ao celular cadastrado da empresa.</li>
 <li><b>Receita Federal:</b> o sistema consulta as tabelas públicas da Calculadora de Tributos. Nenhum dado dos clientes é enviado nessa consulta.</li>
 </ul>
 <p>Não vendemos nem alugamos dados a ninguém.</p>

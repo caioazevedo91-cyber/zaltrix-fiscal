@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titulo %}Preço máximo (CMED) · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno">{% if not g.empresa_restrita %}<a href="{{ url_for('web.painel') }}">Painel</a> ›{% endif %} <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<h1>Guardião do preço máximo</h1>
+<p class="suave">Cada venda conferida contra o <b>PMC</b> (Preço Máximo ao Consumidor) e cada compra contra o <b>PF</b> (Preço Fábrica) da tabela CMED da Anvisa, pelo código de barras. Vender acima do PMC dá multa; comprar acima do PF é dinheiro a cobrar do distribuidor.</p>
+
+{% if not r.tabela_carregada %}
+<div class="aviso erro">A tabela de preços da CMED ainda não foi carregada no sistema. {% if usuario.superadmin %}<a href="{{ url_for('farma.admin_cmed') }}">Importar agora</a>.{% else %}Avise o suporte.{% endif %}</div>
+{% else %}
+<div class="cartao">
+  <form method="post" class="linha-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <div><label>ICMS dos medicamentos na empresa (%)</label><input type="number" step="0.5" min="0" max="30" name="icms" value="{{ '%g'|format(r.aliquota) }}"></div>
+    <div style="align-self:end"><button class="botao">Salvar e recalcular</button></div>
+  </form>
+  <p class="suave pequeno" style="margin:.5rem 0 0">{% if not salvo %}Valor inicial sugerido para {{ e.uf or 'a UF' }}{% if padrao_uf %} ({{ padrao_uf }}%){% endif %}. {% endif %}A CMED publica um PMC para cada alíquota de ICMS; genéricos e alguns estados têm alíquota diferente. Confirme com o contador. Tabela: {{ cmed_versao or '—' }}.</p>
+</div>
+
+<div class="grade" style="margin-top:1rem">
+  <div class="cartao"><div class="numero {{ 'vermelho' if r.vendas_acima else 'verde' }}">{{ r.vendas_acima|length }}</div><div class="rotulo">remédios vendidos acima do PMC ({{ r.excesso_vendas|brl }} a mais)</div></div>
+  <div class="cartao"><div class="numero {{ 'vermelho' if r.compras_acima else 'verde' }}">{{ r.excesso_compras|brl }}</div><div class="rotulo">pago acima do PF em {{ r.compras_acima|length }} distribuidor(es) — para cobrar</div></div>
+  <div class="cartao"><div class="numero">{{ r.folga|length }}</div><div class="rotulo">remédios vendidos 15% ou mais abaixo do teto (margem possível)</div></div>
+  <div class="cartao"><div class="numero">{{ r.encontrados }}<span class="suave" style="font-size:1rem"> / {{ r.medicamentos }}</span></div><div class="rotulo">medicamentos das notas encontrados na CMED</div></div>
+</div>
+
+<h2>Vendas acima do preço máximo (PMC)</h2>
+{% if r.vendas_acima %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Produto</th><th class="num">PMC {{ '%g'|format(r.aliquota) }}%</th><th class="num">Preço médio</th><th class="num">Maior preço</th><th class="num">Vendas acima</th><th class="num">Cobrado a mais</th><th>Notas</th></tr></thead>
+  <tbody>{% for v in r.vendas_acima %}
+    <tr><td><b>{{ v.produto }}</b><br><span class="suave pequeno">{{ v.apresentacao or v.descricao }} · {{ v.ean }}</span></td>
+      <td class="num">{{ v.pmc|brl }}</td><td class="num">{{ v.preco_medio|brl }}</td><td class="num vermelho-t"><b>{{ v.maior|brl }}</b></td>
+      <td class="num">{{ v.vendas_acima }}</td><td class="num"><b>{{ v.excesso|brl }}</b></td>
+      <td>{% for n in v.notas %}<a href="{{ url_for('web.nota', nid=n.id) }}">{{ n.numero }}</a>{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+<p class="suave pequeno">Corrija o preço no sistema da loja. Se a unidade vendida não for a caixa inteira (venda fracionada), o preço por unidade pode aparecer maior: confira a nota.</p>
+{% else %}<div class="cartao"><p>Nenhuma venda acima do PMC nas notas enviadas. 👍</p></div>{% endif %}
+
+<h2>Compras acima do Preço Fábrica (PF)</h2>
+{% if r.compras_acima %}
+{% for f in r.compras_acima %}
+<div class="cartao" style="margin-bottom:.8rem">
+  <div class="cabecalho" style="margin:0 0 .5rem">
+    <div><b>{{ f.nome }}</b> <span class="suave pequeno">{{ f.cnpj|cnpj }}</span><br><span class="suave pequeno">{{ f.itens|length }} item(ns) acima do PF</span></div>
+    <div style="text-align:right"><div class="numero vermelho" style="font-size:1.3rem">{{ f.excesso|brl }}</div>
+      {% set m = mensagens.get(f.cnpj) %}
+      <div class="acoes" style="justify-content:flex-end;margin-top:.3rem"><a class="botao claro mini" href="{{ m.whatsapp }}" target="_blank" rel="noopener">Cobrar no WhatsApp</a><a class="botao claro mini" href="{{ m.email }}">Cobrar por e-mail</a></div></div>
+  </div>
+  <div class="tabela-wrap"><table>
+    <thead><tr><th>NF</th><th>Produto</th><th class="num">Qtd</th><th class="num">Pago</th><th class="num">PF</th><th class="num">Diferença</th></tr></thead>
+    <tbody>{% for it in f.itens[:15] %}<tr><td><a href="{{ url_for('web.nota', nid=it.nota_id) }}">{{ it.numero }}</a></td><td>{{ it.produto }}</td><td class="num">{{ it.qtd|inteiro }}</td><td class="num">{{ it.preco|brl }}</td><td class="num">{{ it.pf|brl }}</td><td class="num"><b>{{ it.excesso|brl }}</b></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endfor %}
+{% else %}<div class="cartao"><p>Nenhuma compra acima do PF nas notas dos fornecedores. {% if not r.encontrados %}Envie também os XML de compra.{% endif %}</p></div>{% endif %}
+
+{% if r.folga %}
+<h2>Margem possível até o teto</h2>
+<p class="suave">Remédios vendidos bem abaixo do PMC. Se a concorrência permitir, há espaço para recompor a margem que a reforma pode apertar — sem passar do preço máximo.</p>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Produto</th><th class="num">Preço médio</th><th class="num">PMC</th><th class="num">Abaixo do teto</th><th class="num">Folga por unidade</th></tr></thead>
+  <tbody>{% for v in r.folga %}<tr><td>{{ v.produto }}<br><span class="suave pequeno">{{ v.ean }}</span></td><td class="num">{{ v.preco_medio|brl }}</td><td class="num">{{ v.pmc|brl }}</td><td class="num">{{ v.folga_pct|num(1) }}%</td><td class="num verde-t">{{ v.folga_unit|brl }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endif %}
+<p class="suave pequeno" style="margin-top:1rem">Base: Lei 10.742/2003 e Resolução CMED nº 2/2018. O sistema aponta o risco pelas notas; a decisão de preço e a conferência final são do farmacêutico responsável e do contador.</p>
+{% endblock %}

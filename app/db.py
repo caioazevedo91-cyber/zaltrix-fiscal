@@ -60,6 +60,12 @@ MIGRACOES = [
     ("empresas", "reducao_pct", "REAL"),
     ("empresas", "diagnostico", "TEXT"),
     ("empresas", "checklist", "TEXT"),
+    # 5.0: preço unitário (CMED e comparativo) e ICMS dos medicamentos da empresa
+    ("itens", "u_com", "TEXT"),
+    ("itens", "q_com", "REAL"),
+    ("itens", "v_desc", "REAL"),
+    ("itens", "v_un", "REAL"),
+    ("empresas", "icms_medicamentos", "REAL"),
 ]
 
 

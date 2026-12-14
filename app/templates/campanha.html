@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}{{ c.titulo }} · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno">{% if not g.empresa_restrita %}<a href="{{ url_for('web.painel') }}">Painel</a> ›{% endif %} <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> › <a href="{{ url_for('farma.campanhas', eid=e.id) }}">Campanhas</a> ›</p>
+<div class="cabecalho">
+  <div><h1>{{ c.titulo }}</h1>
+    <p class="suave">{{ publico|length }} cliente(s) · {% if c.status == 'enviada' %}<span class="selo ok">enviada ao CRM em {{ c.enviada_em|data }}</span>{% else %}<span class="selo neutro">rascunho</span>{% endif %}</p></div>
+  <div class="acoes">
+    <form method="post" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="botao verde">{{ 'Enviar de novo ao CRM' if c.status == 'enviada' else 'Enviar ao CRM (WhatsApp)' }}</button></form>
+    <a class="botao claro" href="{{ url_for('farma.campanha_csv', cid=c.id) }}">Baixar planilha</a>
+  </div>
+</div>
+{% if not escritorio.webhook_url %}<div class="aviso info">Para enviar direto ao CRM, cadastre a URL do webhook em <a href="{{ url_for('web.equipe') }}">Equipe e API</a>. Sem CRM, baixe a planilha e importe na sua ferramenta de WhatsApp.</div>{% endif %}
+<h2>Prévia das mensagens</h2>
+<div class="colunas">
+{% for x in publico[:6] %}
+  <div class="cartao"><p class="suave pequeno" style="margin:0 0 .4rem">{{ x.primeiro_nome }} · {{ mascarar(x.cpf) }}</p>
+    <div class="texto-pronto" style="background:#dcf8c6;border-color:#c5e8ad">{{ x.mensagem }}</div></div>
+{% endfor %}
+</div>
+{% if publico|length > 6 %}<p class="suave pequeno">e mais {{ publico|length - 6 }} mensagem(ns) na planilha.</p>{% endif %}
+{% endblock %}

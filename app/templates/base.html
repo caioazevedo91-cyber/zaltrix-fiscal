@@ -35,6 +35,7 @@
       <a href="{{ url_for('gestao.atualizacoes') }}" class="{{ 'ativo' if ep == 'gestao.atualizacoes' }}">Atualizações{% if atualizacoes_pendentes %}<span class="contador">{{ atualizacoes_pendentes }}</span>{% endif %}</a>
       <a href="{{ url_for('sol.alertas') }}" class="{{ 'ativo' if ep == 'sol.alertas' }}">Alertas{% if alertas_nao_lidos %}<span class="contador">{{ alertas_nao_lidos }}</span>{% endif %}</a>
       <a href="{{ url_for('assistente.pagina') }}" class="{{ 'ativo' if ep.startswith('assistente.') }}">Copiloto IA</a>
+      {% if not g.empresa_restrita %}<a href="{{ url_for('whatsapp.painel') }}" class="{{ 'ativo' if ep.startswith('whatsapp.') }}">WhatsApp</a>{% endif %}
       <a href="{{ url_for('web.simulador') }}" class="{{ 'ativo' if ep == 'web.simulador' }}">Simulador</a>
       {% if not g.empresa_restrita %}<a href="{{ url_for('web.equipe') }}" class="{{ 'ativo' if ep == 'web.equipe' }}">Equipe e API</a>{% endif %}
       {% if usuario.superadmin %}<a href="{{ url_for('admin.inicio') }}" class="{{ 'ativo' if ep.startswith('admin.') }}">Administração{% if chamados_abertos %}<span class="contador" title="Chamados abertos">{{ chamados_abertos }}</span>{% endif %}</a>{% endif %}

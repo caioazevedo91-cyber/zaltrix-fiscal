@@ -90,6 +90,9 @@ class ItemNota:
     v_cbs: Decimal | None = None
     p_red_aliq: Decimal | None = None
     tem_imposto_seletivo: bool = False
+    u_com: str | None = None
+    q_com: Decimal | None = None
+    v_un_com: Decimal | None = None
 
 
 @dataclass
@@ -176,6 +179,9 @@ def ler_nota(conteudo: bytes) -> Nota:
             v_frete=_dec(_text(prod, "vFrete")),
             v_seg=_dec(_text(prod, "vSeg")),
             v_outro=_dec(_text(prod, "vOutro")),
+            u_com=_text(prod, "uCom"),
+            q_com=_dec(_text(prod, "qCom")),
+            v_un_com=_dec(_text(prod, "vUnCom")),
         )
         grupo = _child(imp, "IBSCBS") if imp is not None else None
         if imp is not None and _child(imp, "IS") is not None:

@@ -28,8 +28,11 @@ EMPRESAS = [
 def main():
     app = create_app()
     con = conectar(app.config["DATABASE"])
-    if con.execute("SELECT 1 FROM usuarios WHERE email=?", (EMAIL,)).fetchone():
+    existente = con.execute("SELECT escritorio_id FROM usuarios WHERE email=?", (EMAIL,)).fetchone()
+    if existente:
         print("A conta de demonstração já existe:", EMAIL, SENHA)
+        demo_v5(con, existente[0])
+        con.close()
         return
     eid = con.execute("INSERT INTO escritorios (nome, cnpj, plano, limite_cnpjs, api_token) VALUES (?,?,?,?,?)",
                       ("Contabilidade Demonstração", "11222333000144", "pro", 80, "zf_demo_token_troque")).lastrowid
@@ -79,7 +82,38 @@ def main():
                  "Novas soluções: radar da lista de alíquota zero, recuperação do monofásico, créditos nas compras e o assistente.",
                  "/assistente"))
     con.commit()
+    demo_v5(con, eid)
     print("\nPronto. Entre com", EMAIL, "/", SENHA)
+
+
+def demo_v5(con, eid):
+    """5.0: tabela CMED de exemplo, rede de 5 farmácias com clientes por CPF, celular para o WhatsApp.
+    Roda uma vez por banco (também em contas de demonstração criadas antes da 5.0)."""
+    from app.cmed import importar, ler_tabela
+    from app.db import definir_parametro, parametro
+    from app.fiscal.exemplos_farma import FARMACIAS, cmed_exemplo_csv, gerar_zip_farmacia_rede
+    if parametro("demo_v5", con=con):
+        return
+    if con.execute("SELECT COUNT(*) FROM ref_cmed").fetchone()[0] == 0:
+        importar(con, ler_tabela("cmed_exemplo.csv", cmed_exemplo_csv()), "EXEMPLO fictício (importe a tabela oficial)")
+    ref = referencia(con)
+    for i, (cnpj, nome, *_resto) in enumerate(FARMACIAS):
+        emp = con.execute("SELECT id FROM empresas WHERE escritorio_id=? AND cnpj=?", (eid, cnpj)).fetchone()
+        if emp is None:
+            fid = con.execute("INSERT INTO empresas (escritorio_id, cnpj, razao_social, regime, uf, segmento, nicho) "
+                              "VALUES (?,?,?,?,?,?,?)", (eid, cnpj, nome, "simples", "MG", "farmacia", "farmacia")).lastrowid
+        else:
+            fid = emp[0]
+        r = processar_envio(con, ref, eid, None, f"rede_{cnpj}.zip", gerar_zip_farmacia_rede(i), empresa_id=fid, usar_ia=False)
+        print(f"{nome}: +{r.total_notas} notas (5.0)")
+        if i == 0:
+            con.execute("UPDATE empresas SET telefone=? WHERE id=? AND (telefone IS NULL OR telefone='')", ("35999990001", fid))
+    con.execute("INSERT INTO alertas (escritorio_id, tipo, titulo, mensagem, link) VALUES (?,?,?,?,?)",
+                (eid, "regra", "Novidades da versão 5.0",
+                 "Guardião do preço máximo (CMED), campanhas de WhatsApp tiradas das notas, comparativo anônimo de preços "
+                 "e o consultor fiscal no WhatsApp.", "/whatsapp"))
+    definir_parametro("demo_v5", "1", con)
+    con.commit()
 
 
 if __name__ == "__main__":

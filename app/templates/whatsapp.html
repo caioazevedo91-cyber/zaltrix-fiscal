@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Consultor fiscal no WhatsApp{% endblock %}
+{% block conteudo %}
+<h1>Consultor fiscal no WhatsApp</h1>
+<p class="suave">O dono da empresa pergunta no WhatsApp e o copiloto responde com os dados da empresa dele: imposto de um produto, notas com erro, preço máximo de remédio, comparação com o mercado e clientes para recompra. 24 horas por dia, sem ocupar a equipe.</p>
+
+<div class="grade">
+  <div class="cartao"><div class="numero {{ 'verde' if configurado else '' }}" style="font-size:1.1rem">{{ 'Ligado' if configurado else 'Modo de teste' }}</div><div class="rotulo">{{ 'Número oficial conectado à API do WhatsApp' if configurado else 'Teste abaixo como o cliente receberia; a equipe da plataforma conecta o número oficial' }}</div></div>
+  <div class="cartao"><div class="numero">{{ com_celular }}<span class="suave" style="font-size:1rem"> / {{ empresas|length }}</span></div><div class="rotulo">empresas com celular cadastrado (quem pode perguntar)</div></div>
+</div>
+
+<h2>Testar a conversa</h2>
+<div class="colunas">
+<form method="post" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <label>Empresa (quem está perguntando)</label>
+  <select name="empresa_id">{% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if resultado and resultado.empresa_id == e.id }}>{{ e.razao_social }}</option>{% endfor %}</select>
+  <label style="margin-top:.6rem;display:block">Mensagem</label>
+  <textarea name="texto" rows="2" style="width:100%" required>{{ resultado.pergunta if resultado else exemplos[0] }}</textarea>
+  <div class="as-sugestoes" style="margin:.5rem 0">{% for x in exemplos %}<button type="button" class="botao claro mini" onclick="this.form.texto.value=this.textContent">{{ x }}</button>{% endfor %}</div>
+  <button class="botao verde">Enviar como o cliente</button>
+</form>
+<div class="cartao" style="background:#efeae2">
+  {% if resultado %}
+  <div style="display:flex;justify-content:flex-end"><div class="texto-pronto" style="background:#dcf8c6;border-color:#c5e8ad;max-width:85%">{{ resultado.pergunta }}</div></div>
+  <div style="display:flex;margin-top:.5rem"><div class="texto-pronto" style="background:#fff;max-width:92%">{{ resultado.resposta }}</div></div>
+  <p class="suave pequeno" style="margin:.5rem 0 0">Resposta no modo {{ 'IA' if resultado.modo == 'ia' else 'básico (sem chave de IA)' }} · só com dados de {{ resultado.empresa }}.</p>
+  {% else %}<p class="suave" style="margin:0">A conversa aparece aqui como no celular do cliente.</p>{% endif %}
+</div>
+</div>
+
+<h2>Como ligar para os seus clientes</h2>
+<div class="cartao"><ol style="margin:0;padding-left:1.2rem;line-height:1.7">
+  <li>Abra cada empresa › <b>Reforma e diagnóstico</b> e preencha o <b>Celular (WhatsApp)</b> do dono.</li>
+  <li>Passe ao cliente o número do consultor Zaltrix. Ele já pode perguntar: "quanto pago de imposto na dipirona?".</li>
+  <li>Números não cadastrados recebem só um aviso para falar com o contador; nenhum dado é mostrado.</li>
+</ol>
+{% if usuario.superadmin and not configurado %}<p class="suave pequeno" style="margin:.8rem 0 0"><b>Equipe da plataforma:</b> no Render, configure WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_VERIFY_TOKEN e WHATSAPP_APP_SECRET (Meta › WhatsApp Cloud API) e cadastre o webhook <span class="mono">{{ request.host_url }}whatsapp/webhook</span>.</p>{% endif %}
+</div>
+
+{% if log %}
+<h2>Últimas mensagens</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Quando</th><th>Empresa</th><th></th><th>Mensagem</th><th>Situação</th></tr></thead>
+  <tbody>{% for m in log %}<tr><td class="pequeno">{{ m.criado_em|data }}</td><td class="pequeno">{{ m.razao_social or '—' }}</td>
+    <td>{{ '⬅️' if m.direcao == 'entrada' else '➡️' }}</td><td class="pequeno" style="max-width:520px;white-space:pre-wrap">{{ m.texto[:300] }}{{ '…' if m.texto|length > 300 }}</td>
+    <td><span class="selo neutro">{{ m.status }}</span></td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

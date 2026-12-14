@@ -62,7 +62,7 @@ def _chave(cnpj: str, ano: int, modelo: str, numero: int) -> str:
 
 
 def _montar(numero, cnpj_emit, nome_emit, itens, ano=2026, crt="3", modelo="55", dest=None,
-            sem_grupo=False, erro_total=False) -> bytes:
+            sem_grupo=False, erro_total=False, data: str | None = None) -> bytes:
     """itens: lista de dicts com cod, desc, ncm, preco, qtd, ean, cst, cclass, fator, p_cbs, extra_cbs."""
     pibsuf, pibsmun = Decimal("0.10"), Decimal("0.00")
     det, tot_prod, tot_bc, tot_cbs, tot_ibs = [], D0, D0, D0, D0
@@ -97,6 +97,8 @@ def _montar(numero, cnpj_emit, nome_emit, itens, ano=2026, crt="3", modelo="55",
         f"<gIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun><vIBS>{_q(tot_ibs)}</vIBS></gIBS>"
         f"<gCBS><vCBS>{_q(tot_cbs)}</vCBS></gCBS></IBSCBSTot>"
     )
+    if data:
+        ano = int(data[:4])
     chave = _chave(cnpj_emit, ano, modelo, numero)
     mes = 1 + (numero % 10)
     dia = 1 + (numero % 27)
@@ -105,7 +107,7 @@ def _montar(numero, cnpj_emit, nome_emit, itens, ano=2026, crt="3", modelo="55",
     xml = (
         f'<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="{NS}" versao="4.00"><NFe xmlns="{NS}">'
         f'<infNFe Id="NFe{chave}" versao="4.00"><ide><cUF>31</cUF><natOp>VENDA</natOp><mod>{modelo}</mod>'
-        f"<serie>1</serie><nNF>{numero}</nNF><dhEmi>{ano}-{mes:02d}-{dia:02d}T10:00:00-03:00</dhEmi><tpNF>1</tpNF></ide>"
+        f"<serie>1</serie><nNF>{numero}</nNF><dhEmi>{data or f'{ano}-{mes:02d}-{dia:02d}'}T10:00:00-03:00</dhEmi><tpNF>1</tpNF></ide>"
         f"<emit><CNPJ>{cnpj_emit}</CNPJ><xNome>{nome_emit}</xNome><enderEmit><xMun>PASSOS</xMun><UF>MG</UF></enderEmit>"
         f"<CRT>{crt}</CRT></emit><dest><{tag_doc}>{dest_doc}</{tag_doc}><xNome>{dest_nome}</xNome></dest>"
         + "".join(det)

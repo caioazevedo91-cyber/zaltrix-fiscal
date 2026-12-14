@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Campanhas · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno">{% if not g.empresa_restrita %}<a href="{{ url_for('web.painel') }}">Painel</a> ›{% endif %} <a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<h1>Campanhas de WhatsApp tiradas das notas</h1>
+<p class="suave">As NFC-e com CPF mostram quem comprou cada remédio e quando. O sistema monta a lista de clientes e a mensagem; o seu CRM dispara no WhatsApp só para quem aceitou receber mensagens.</p>
+
+<div class="grade">
+  <div class="cartao destaque"><div class="numero">{{ pub.recompra|length }}</div><div class="rotulo">clientes para lembrar da recompra agora</div></div>
+  <div class="cartao"><div class="numero">{{ pub.reforma|length }}</div><div class="rotulo">clientes de remédio com imposto menor na reforma</div></div>
+  <div class="cartao"><div class="numero">{{ pub.inativos|length }}</div><div class="rotulo">clientes sumidos há mais de 60 dias</div></div>
+  <div class="cartao"><div class="numero">{{ pub.clientes_com_cpf }}</div><div class="rotulo">clientes identificados por CPF nas notas</div></div>
+</div>
+{% if not pub.clientes_com_cpf %}
+<div class="aviso info" style="margin-top:1rem">Nenhuma venda de medicamento com CPF na nota ainda. Peça o CPF na nota (programa de fidelidade, desconto) e envie os XML de venda.</div>
+{% endif %}
+
+{% for tipo, nome_lista in [('recompra','recompra'), ('reforma','reforma'), ('inativos','inativos')] %}
+{% set lista = pub[nome_lista] %}
+{% set t = tipos[tipo] %}
+<h2>{{ t.titulo }} <span class="selo neutro">{{ lista|length }}</span></h2>
+<p class="suave">{{ t.descricao }}</p>
+{% if lista %}
+<form method="post" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="tipo" value="{{ tipo }}">
+  <div class="tabela-wrap" style="max-height:320px;overflow-y:auto"><table>
+    <thead><tr><th style="width:2rem"><input type="checkbox" checked onclick="this.closest('table').querySelectorAll('tbody input').forEach(c=>c.checked=this.checked)"></th><th>Cliente</th><th>Produto</th><th>Última compra</th>{% if tipo == 'recompra' %}<th>Próxima prevista</th>{% elif tipo == 'reforma' %}<th>Benefício</th>{% else %}<th>Compras</th>{% endif %}</tr></thead>
+    <tbody>{% for c in lista[:300] %}<tr>
+      <td><input type="checkbox" name="cpf" value="{{ c.cpf }}" checked></td>
+      <td>{{ c.primeiro_nome }}<br><span class="suave pequeno mono">{{ c.cpf_mascarado }}</span></td>
+      <td>{{ c.produto }}</td><td>{{ c.ultima|data }}</td>
+      <td>{% if tipo == 'recompra' %}{{ c.proxima|data }} <span class="suave pequeno">(a cada {{ c.intervalo }} dias)</span>{% elif tipo == 'reforma' %}{{ c.beneficio }}{% else %}{{ c.compras }}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <label style="margin-top:.8rem;display:block">Mensagem (use {nome}, {produto} e {farmacia})</label>
+  <textarea name="mensagem" rows="3" style="width:100%">{{ t.mensagem }}</textarea>
+  <div class="acoes" style="margin-top:.6rem"><button class="botao">Criar campanha com os selecionados</button></div>
+</form>
+{% else %}<div class="cartao"><p class="suave" style="margin:0">Ninguém neste público agora.</p></div>{% endif %}
+{% endfor %}
+
+{% if feitas %}
+<h2>Campanhas criadas</h2>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Campanha</th><th class="num">Clientes</th><th>Situação</th><th></th></tr></thead>
+  <tbody>{% for c in feitas %}<tr><td><a href="{{ url_for('farma.campanha', cid=c.id) }}">{{ c.titulo }}</a></td><td class="num">{{ c.n }}</td>
+    <td>{% if c.status == 'enviada' %}<span class="selo ok">enviada ao CRM</span>{% else %}<span class="selo neutro">rascunho</span>{% endif %}</td>
+    <td><a class="botao claro mini" href="{{ url_for('farma.campanha_csv', cid=c.id) }}">Planilha</a></td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+<p class="suave pequeno" style="margin-top:1rem">LGPD: o CPF e a compra vêm das notas da própria farmácia. Envie mensagens só a clientes que deram consentimento e atenda pedidos de descadastro no CRM. Não prometa preço ou efeito de medicamento na mensagem.</p>
+{% endblock %}

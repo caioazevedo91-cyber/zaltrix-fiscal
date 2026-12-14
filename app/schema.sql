@@ -316,3 +316,44 @@ CREATE TABLE IF NOT EXISTS captura_notas (
     UNIQUE (empresa_id, chave)
 );
 CREATE INDEX IF NOT EXISTS ix_captura ON captura_notas (empresa_id, status);
+
+-- 5.0: Guardião do preço máximo (tabela CMED da Anvisa). Global, importada pela equipe da plataforma.
+-- precos = {"pf": {"0": 10.5, "18": 12.8, ...}, "pmc": {"0": 14.0, "18": 17.7, ...}} (chave = alíquota de ICMS)
+CREATE TABLE IF NOT EXISTS ref_cmed (
+    ean TEXT PRIMARY KEY,
+    substancia TEXT, laboratorio TEXT, produto TEXT, apresentacao TEXT,
+    tipo TEXT, regime TEXT,
+    precos TEXT NOT NULL,
+    versao TEXT
+);
+
+-- 5.0: campanhas da reforma e de recompra enviadas ao CRM/WhatsApp
+CREATE TABLE IF NOT EXISTS campanhas (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+    tipo TEXT NOT NULL,                 -- recompra, reforma, inativos
+    titulo TEXT NOT NULL,
+    mensagem TEXT NOT NULL,
+    publico TEXT NOT NULL DEFAULT '[]', -- clientes (JSON)
+    status TEXT NOT NULL DEFAULT 'rascunho',   -- rascunho, enviada
+    enviada_em TEXT,
+    usuario_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_campanhas ON campanhas (empresa_id, id);
+
+-- 5.0: consultor fiscal no WhatsApp (mensagens recebidas e respondidas)
+CREATE TABLE IF NOT EXISTS whatsapp_mensagens (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER REFERENCES empresas(id) ON DELETE CASCADE,
+    telefone TEXT NOT NULL,
+    direcao TEXT NOT NULL,              -- entrada, saida
+    texto TEXT NOT NULL,
+    status TEXT,                        -- recebida, enviada, simulada, sem_cadastro, erro
+    conversa_id INTEGER REFERENCES conversas(id) ON DELETE SET NULL,
+    wamid TEXT,                         -- id da mensagem no WhatsApp (evita responder duas vezes)
+    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_whatsapp ON whatsapp_mensagens (telefone, id);

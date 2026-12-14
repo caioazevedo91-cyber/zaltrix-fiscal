@@ -369,7 +369,116 @@ def ultimas_atualizacoes(ctx, a):
             "atualizacoes": [dict(r) for r in rows], "link": "/atualizacoes"}
 
 
+
+# ------------------------------------------------------------------ 5.0: farmácia, campanhas e comparativo
+def _buscar_produto(ctx, e, texto: str):
+    from ..fiscal.referencia import normalizar
+    t = str(texto or "").strip()
+    dig = "".join(c for c in t if c.isdigit())
+    if len(dig) >= 8:
+        rows = ctx.db.execute("SELECT * FROM produtos WHERE empresa_id=? AND (ean=? OR codigo=?)", (e["id"], dig, dig)).fetchall()
+        if rows:
+            return rows
+    import re as _re
+    palavras = [w for w in _re.findall(r"[A-Z0-9]+", normalizar(t)) if len(w) >= 3 and w not in {"QUANTO", "IMPOSTO", "IMPOSTOS", "PAGO", "PAGA", "PAGAMOS", "TRIBUTO", "QUAL", "ALIQUOTA", "IBS", "CBS", "PRODUTO", "SOBRE", "VENDA", "PARA", "COM", "NOS", "NAS", "DOS", "DAS", "TEM"}]
+    if not palavras:
+        return []
+    cands = ctx.db.execute("SELECT * FROM produtos WHERE empresa_id=? ORDER BY ocorrencias DESC", (e["id"],)).fetchall()
+    def pontos(r):
+        d = normalizar(r["descricao"] or "")
+        return sum(1 for w in palavras if w in d)
+    melhores = sorted((r for r in cands if pontos(r)), key=lambda r: (-pontos(r), -r["ocorrencias"]))
+    return melhores[:3]
+
+
+def imposto_produto(ctx, a):
+    """Quanto o produto paga de IBS/CBS hoje (2026, teste), em 2027 e no regime final, pela classificação da empresa."""
+    from .. import nichos as nx
+    e = _empresa(ctx, a.get("empresa_id"))
+    achados = _buscar_produto(ctx, e, a.get("produto"))
+    if not achados:
+        return {"erro": "Não encontrei esse produto nas notas da empresa. Confira o nome ou envie o código de barras.",
+                "link": f"/empresas/{e['id']}/produtos"}
+    esc = ctx.db.execute("SELECT * FROM escritorios WHERE id=?", (ctx.escritorio_id,)).fetchone()
+    cfg = nx.config(esc)
+    aliq = {r["ano"]: r for r in ctx.db.execute("SELECT * FROM ref_aliquotas")}
+    saida = []
+    for p in achados:
+        cls = p["cclasstrib_aprovado"] or p["cclasstrib_usado"] or p["cclasstrib_sugerido"]
+        ref = ctx.db.execute("SELECT * FROM ref_cclasstrib WHERE cclasstrib=?", (cls,)).fetchone() if cls else None
+        red = float(ref["reducao_pct"]) if ref else float(p["reducao_pct"] or 0)
+        if p["lista_zero"]:
+            red = 100.0
+        ult = ctx.db.execute("""SELECT i.v_un, i.v_prod, i.q_com FROM itens i JOIN notas n ON n.id=i.nota_id
+                                WHERE n.empresa_id=? AND n.tipo='saida' AND i.codigo=? ORDER BY n.emissao DESC LIMIT 1""",
+                             (e["id"], p["codigo"])).fetchone()
+        preco = (ult["v_un"] if ult and ult["v_un"] else (ult["v_prod"] if ult else None))
+        f = 1 - red / 100
+        a26 = aliq.get(2026)
+        t26 = ((a26["cbs"] or 0) + (a26["ibs_uf"] or 0) + (a26["ibs_mun"] or 0)) * f if a26 else 1.0 * f
+        a27 = aliq.get(2027)
+        t27 = (cfg["cbs"] + ((a27["ibs_uf"] or 0) + (a27["ibs_mun"] or 0) if a27 else 0.1)) * f
+        t33 = (cfg["cbs"] + cfg["ibs"]) * f
+        def em_reais(pct):
+            return round(preco * pct / 100, 2) if preco else None
+        saida.append({"produto": p["descricao"], "codigo": p["codigo"], "ean": p["ean"], "ncm": p["ncm"],
+                      "classificacao": {"cst": p["cst_aprovado"] or p["cst_usado"] or p["cst_sugerido"], "cclasstrib": cls,
+                                        "situacao": "aprovada pelo contador" if p["status"] == "aprovado" else "sugerida, aguarda aprovação do contador",
+                                        "descricao": ref["descricao"] if ref else None},
+                      "reducao_pct": red, "lista_zero": bool(p["lista_zero"]), "ultimo_preco_venda": preco,
+                      "imposto_pct": {"2026_teste": round(t26, 2), "2027": round(t27, 2), "regime_final_2033": round(t33, 2)},
+                      "imposto_reais_por_unidade": {"2026_teste": em_reais(t26), "2027": em_reais(t27), "regime_final_2033": em_reais(t33)}})
+    return {"empresa": e["razao_social"], "produtos": saida, "link": f"/empresas/{e['id']}/produtos",
+            "aviso": ("2026 é ano de teste: o IBS/CBS destacado é compensado com PIS/Cofins. 2027 e 2033 usam as alíquotas "
+                      f"de referência estimadas (CBS {format(cfg['cbs'], 'g').replace('.', ',')}% e "
+                      f"IBS {format(cfg['ibs'], 'g').replace('.', ',')}%), ainda não definitivas. "
+                      "O imposto é calculado 'por fora' sobre o preço de venda.")}
+
+
+def preco_maximo_cmed(ctx, a):
+    from ..cmed import analisar
+    e = _empresa(ctx, a.get("empresa_id"))
+    r = analisar(ctx.db, e)
+    return {"empresa": e["razao_social"], "tabela_cmed_carregada": r["tabela_carregada"], "aliquota_icms_usada": r["aliquota"],
+            "medicamentos_encontrados_na_cmed": r["encontrados"],
+            "vendas_acima_do_pmc": [{k: v[k] for k in ("produto", "pmc", "preco_medio", "maior", "vendas_acima", "excesso")}
+                                    for v in r["vendas_acima"][:10]],
+            "total_vendido_acima_do_pmc": r["excesso_vendas"],
+            "distribuidores_acima_do_pf": [{"nome": f["nome"], "itens": len(f["itens"]), "excesso": f["excesso"]}
+                                           for f in r["compras_acima"][:10]],
+            "total_comprado_acima_do_pf": r["excesso_compras"],
+            "margem_possivel": [{k: v[k] for k in ("produto", "preco_medio", "pmc", "folga_pct")} for v in r["folga"][:8]],
+            "link": f"/empresas/{e['id']}/cmed"}
+
+
+def comparar_precos(ctx, a):
+    from ..comparativo import comparar, participa
+    e = _empresa(ctx, a.get("empresa_id"))
+    esc = ctx.db.execute("SELECT * FROM escritorios WHERE id=?", (ctx.escritorio_id,)).fetchone()
+    if not participa(esc):
+        return {"erro": "O escritório saiu do comparativo anônimo (Equipe e API).", "link": "/equipe"}
+    r = comparar(ctx.db, e)
+    r["linhas"] = r["linhas"][:15]
+    r.update(empresa=e["razao_social"], link=f"/empresas/{e['id']}/comparativo",
+             aviso=f"Comparação anônima com pelo menos {r['min']} outras empresas por produto; nenhum nome é revelado.")
+    return r
+
+
+def clientes_para_campanha(ctx, a):
+    from ..campanhas import publicos
+    e = _empresa(ctx, a.get("empresa_id"))
+    r = publicos(ctx.db, e["id"])
+    def corta(lista):
+        return [{k: x[k] for k in x if k != "cpf"} for x in lista[:10]]
+    return {"empresa": e["razao_social"], "recompra": {"total": len(r["recompra"]), "exemplos": corta(r["recompra"])},
+            "imposto_menor": {"total": len(r["reforma"]), "exemplos": corta(r["reforma"])},
+            "clientes_sumidos": {"total": len(r["inativos"]), "exemplos": corta(r["inativos"])},
+            "link": f"/empresas/{e['id']}/campanhas",
+            "aviso": "A campanha é enviada pelo CRM só para clientes que aceitaram receber mensagens."}
+
+
 IMPLEMENTACOES = {f.__name__: f for f in (
+    imposto_produto, preco_maximo_cmed, comparar_precos, clientes_para_campanha,
     ultimas_atualizacoes, reforma_empresa, listar_tarefas, criar_tarefa, concluir_tarefa, fornecedores_com_erro, oportunidades_consultoria,
     painel_escritorio, buscar_empresa, resumo_empresa, listar_notas, detalhar_nota, explicar_regra, buscar_produtos,
     sugerir_classificacao, consultar_base_conhecimento, estimar_recuperacao_monofasico, creditos_nas_compras,
@@ -405,6 +514,10 @@ DEFINICOES = [
     {"name": "concluir_tarefa", "description": "Marca uma tarefa como concluída.", "input_schema": _obj({"tarefa_id": {"type": "integer"}}, ["tarefa_id"])},
     {"name": "fornecedores_com_erro", "description": "Fornecedores que mandaram notas de compra com erro de IBS/CBS para as empresas do escritório e o crédito em risco.", "input_schema": _obj({})},
     {"name": "oportunidades_consultoria", "description": "Serviços de consultoria de reforma indicados para cada empresa, com o honorário sugerido.", "input_schema": _obj({})},
+    {"name": "imposto_produto", "description": "Quanto um produto da empresa paga de IBS/CBS (em % e em R$ por unidade) em 2026, 2027 e no regime final, pela classificação usada/aprovada. Use para perguntas como 'quanto pago de imposto na dipirona?'.", "input_schema": _obj({"empresa_id": _ID, "produto": {"type": "string", "description": "Nome, código ou código de barras"}}, ["empresa_id", "produto"])},
+    {"name": "preco_maximo_cmed", "description": "Guardião do preço máximo de medicamentos (tabela CMED): vendas acima do PMC, compras acima do PF por distribuidor e produtos com margem possível até o teto.", "input_schema": _obj({"empresa_id": _ID}, ["empresa_id"])},
+    {"name": "comparar_precos", "description": "Comparativo anônimo com outras empresas por código de barras: preço de venda, custo de compra (economia possível) e classificação tributária da maioria.", "input_schema": _obj({"empresa_id": _ID}, ["empresa_id"])},
+    {"name": "clientes_para_campanha", "description": "Públicos de campanha tirados das notas (CPF): clientes para recompra de remédio de uso contínuo, clientes de remédio com imposto menor na reforma e clientes sumidos.", "input_schema": _obj({"empresa_id": _ID}, ["empresa_id"])},
     {"name": "abrir_chamado", "description": "Abre chamado para o suporte humano. Use quando o cliente pedir uma pessoa, para cobrança/plano/exclusão de dados, ou quando não houver resposta segura nas ferramentas.", "input_schema": _obj({"assunto": {"type": "string"}, "descricao": {"type": "string", "description": "Resumo do problema e do que já foi tentado"}}, ["assunto", "descricao"])},
 ]
 

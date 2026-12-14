@@ -148,9 +148,11 @@ def processar_envio(db: sqlite3.Connection, ref: Referencia, escritorio_id: int,
              float(nota.v_nf or 0), v_cbs, v_ibs, status, qc, qa)).lastrowid
         db.executemany(
             """INSERT INTO itens (nota_id, n_item, codigo, ean, descricao, ncm, cfop, v_prod, cst, cclasstrib, v_bc,
-               p_cbs, v_cbs, p_ibs_uf, v_ibs_uf, p_ibs_mun, v_ibs_mun) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               p_cbs, v_cbs, p_ibs_uf, v_ibs_uf, p_ibs_mun, v_ibs_mun, u_com, q_com, v_desc, v_un)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             [(nid, i.n_item, i.codigo, i.ean, i.descricao, i.ncm, i.cfop, _fl(i.v_prod), i.cst, i.cclasstrib, _fl(i.v_bc),
-              _fl(i.p_cbs), _fl(i.v_cbs), _fl(i.p_ibs_uf), _fl(i.v_ibs_uf), _fl(i.p_ibs_mun), _fl(i.v_ibs_mun))
+              _fl(i.p_cbs), _fl(i.v_cbs), _fl(i.p_ibs_uf), _fl(i.v_ibs_uf), _fl(i.p_ibs_mun), _fl(i.v_ibs_mun),
+              i.u_com, _fl(i.q_com), _fl(i.v_desc), _valor_unitario(i))
              for i in nota.itens])
         db.executemany(
             "INSERT INTO achados (nota_id, n_item, regra, severidade, mensagem, sugestao) VALUES (?,?,?,?,?,?)",
@@ -190,6 +192,17 @@ def processar_envio(db: sqlite3.Connection, ref: Referencia, escritorio_id: int,
 
 def nome_arquivo_curto(nome: str) -> str:
     return nome if len(nome) <= 60 else nome[:57] + "..."
+
+
+def _valor_unitario(i) -> float | None:
+    """Preço líquido por unidade comercial (valor do item menos desconto, dividido pela quantidade)."""
+    try:
+        q = float(i.q_com or 0)
+        if q <= 0:
+            return None
+        return round((float(i.v_prod or 0) - float(i.v_desc or 0)) / q, 4)
+    except (TypeError, ValueError):
+        return None
 
 
 def _fl(v):

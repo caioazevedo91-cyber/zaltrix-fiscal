@@ -21,6 +21,11 @@
   <a class="botao claro mini" href="{{ url_for('web.produtos', eid=e.id) }}">Produtos</a>
   <a class="botao claro mini" href="{{ url_for('sol.compras', eid=e.id) }}">Créditos nas compras</a>
   <a class="botao claro mini" href="{{ url_for('sol.monofasico', eid=e.id) }}">Recuperação do monofásico</a>
+  <a class="botao claro mini" href="{{ url_for('farma.comparativo', eid=e.id) }}">Comparativo de preços</a>
+  {% if e.segmento == 'farmacia' or e.nicho == 'farmacia' %}
+  <a class="botao mini" style="background:#0e9384;border-color:#0e9384" href="{{ url_for('farma.cmed', eid=e.id) }}">Preço máximo (CMED)</a>
+  <a class="botao mini" style="background:#0e9384;border-color:#0e9384" href="{{ url_for('farma.campanhas', eid=e.id) }}">Campanhas de WhatsApp</a>
+  {% endif %}
   {% if e.segmento == 'farmacia' %}<span class="selo is" style="align-self:center">Farmácia</span>{% endif %}
 </div>
 
