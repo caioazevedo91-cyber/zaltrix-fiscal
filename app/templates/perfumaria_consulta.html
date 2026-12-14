@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Consulta de perfumaria{% endblock %}
+{% block conteudo %}
+<h1>Consulta rápida de perfumaria</h1>
+<p class="suave">Digite o nome do produto como está no sistema (e o NCM ou o código de barras, se tiver).</p>
+<form method="get" class="cartao" style="max-width:820px">
+  <label for="descricao">Nome do produto</label>
+  <input id="descricao" name="descricao" value="{{ d.descricao }}" placeholder="Ex.: SAB LIQ PROTEX 250ML" required>
+  <div class="linha-form">
+    <div><label for="ncm">NCM (opcional)</label><input id="ncm" name="ncm" value="{{ d.ncm }}" inputmode="numeric"></div>
+    <div><label for="cest">CEST (opcional)</label><input id="cest" name="cest" value="{{ d.cest }}" inputmode="numeric"></div>
+    <div><label for="ean">Código de barras (opcional)</label><input id="ean" name="ean" value="{{ d.ean }}" inputmode="numeric"></div>
+  </div>
+  <p style="margin:.8rem 0 0"><button class="botao">Consultar</button></p>
+</form>
+{% if a %}
+<div class="cartao" style="max-width:820px;margin-top:1rem">
+  <h2 style="margin-top:0">{{ a.categoria.nome if a.categoria else 'Tipo não identificado' }}</h2>
+  <table>
+    <tr><td>Descrição padronizada</td><td><b>{{ a.descricao_padrao }}</b></td></tr>
+    <tr><td>Marca / conteúdo</td><td>{{ a.marca or '—' }} / {{ a.conteudo or '—' }}</td></tr>
+    <tr><td>NCM</td><td><b>{{ fmt_ncm(a.ncm_sugerido) or '—' }}</b>{% if d.ncm and a.ncm_sugerido and a.ncm_atual != a.ncm_sugerido %} (informado: {{ fmt_ncm(a.ncm_atual) }}){% endif %}</td></tr>
+    <tr><td>CEST (substituição tributária)</td><td><b>{{ a.cest_sugerido or '—' }}</b></td></tr>
+    <tr><td>PIS/Cofins monofásico</td><td>{{ 'Sim (recolhido na indústria)' if a.monofasico else 'Não' }}</td></tr>
+    <tr><td>IBS/CBS na reforma</td><td><b>{{ a.tratamento }}</b> · CST {{ a.cst }} · cClassTrib {{ a.cclasstrib }}</td></tr>
+    <tr><td>Fonte</td><td>{{ a.fonte }}</td></tr>
+  </table>
+  {% if a.problemas %}<ul style="margin-top:.8rem">{% for p in a.problemas %}<li>{{ p.texto }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

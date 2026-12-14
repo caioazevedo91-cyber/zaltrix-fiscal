@@ -38,6 +38,7 @@ def fechar_db(_exc=None):
 
 # Colunas novas de cada versão: bancos antigos ganham as colunas na inicialização.
 MIGRACOES = [
+    ("empresas", "margem_perfumaria", "REAL"),
     ("escritorios", "webhook_url", "TEXT"),
     ("empresas", "segmento", "TEXT NOT NULL DEFAULT 'geral'"),
     ("itens", "ean", "TEXT"),
@@ -85,6 +86,19 @@ def inicializar(caminho: str):
         con.execute("UPDATE ref_cclasstrib SET descricao='Fornecimento dos medicamentos registrados na Anvisa (alíquota zero)', "
                     "reducao_pct=100 WHERE cclasstrib='200009'")
         con.execute("UPDATE ref_ncm SET cclasstrib='200032' WHERE cclasstrib='200009' AND ncm_prefixo IN ('3003','3004')")
+    # 4.3: higiene do Anexo VIII (redução de 60%) e saúde menstrual (alíquota zero)
+    con.executemany("INSERT OR IGNORE INTO ref_cclasstrib (cclasstrib, cst, descricao, reducao_pct, validado) VALUES (?,?,?,?,'N')", [
+        ("200035", "200", "Produtos de higiene pessoal e limpeza do Anexo VIII da LC 214/2025 - redução de 60%", 60),
+        ("200013", "200", "Produtos de cuidados básicos à saúde menstrual (art. 147 da LC 214/2025) - alíquota zero", 100)])
+    con.executemany("INSERT OR IGNORE INTO ref_ncm (ncm_prefixo, grupo, cst, cclasstrib, reducao_pct, imposto_seletivo, fundamento, validado)"
+                    " VALUES (?,?,'200','200035',60,'N',?,'N')", [
+        ("34011190", "Sabonetes de toucador", "Anexo VIII (art. 136): redução de 60%"),
+        ("34011900", "Sabões em barra", "Anexo VIII (art. 136): redução de 60%"),
+        ("33061000", "Cremes dentais", "Anexo VIII (art. 136): redução de 60%"),
+        ("96032100", "Escovas de dentes", "Anexo VIII (art. 136): redução de 60%"),
+        ("48181000", "Papel higiênico", "Anexo VIII (art. 136): redução de 60%"),
+        ("38089419", "Água sanitária", "Anexo VIII (art. 136): redução de 60%"),
+        ("96190000", "Fraldas e absorventes", "Fraldas: Anexo VIII (60%). Absorventes, tampões e coletores: alíquota zero (art. 147, cClassTrib 200013)")])
     if con.execute("SELECT COUNT(*) FROM ref_monofasico").fetchone()[0] == 0:
         carregar_tabelas_farmacia(con)
     from .conhecimento import carregar_artigos_padrao

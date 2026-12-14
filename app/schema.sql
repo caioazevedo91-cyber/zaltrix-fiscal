@@ -316,3 +316,26 @@ CREATE TABLE IF NOT EXISTS captura_notas (
     UNIQUE (empresa_id, chave)
 );
 CREATE INDEX IF NOT EXISTS ix_captura ON captura_notas (empresa_id, status);
+
+-- Perfumaria (4.3): cadastro e fiscal da perfumaria (higiene pessoal, cosméticos e perfumes).
+CREATE TABLE IF NOT EXISTS perfumaria_itens (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+    codigo TEXT NOT NULL,
+    ean TEXT, descricao TEXT NOT NULL, ncm TEXT, cest TEXT,
+    custo REAL, preco REAL, estoque REAL,
+    origem TEXT NOT NULL DEFAULT 'planilha',   -- planilha, notas
+    cclass_atual TEXT,
+    aprovado INTEGER NOT NULL DEFAULT 0,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    atualizado_em TEXT,
+    UNIQUE (empresa_id, codigo)
+);
+-- Base compartilhada por código de barras: o que um contador aprova vale para todos os clientes.
+CREATE TABLE IF NOT EXISTS perfumaria_base (
+    ean TEXT PRIMARY KEY,
+    descricao TEXT, marca TEXT, categoria TEXT, ncm TEXT, cest TEXT,
+    aprovacoes INTEGER NOT NULL DEFAULT 1,
+    atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);

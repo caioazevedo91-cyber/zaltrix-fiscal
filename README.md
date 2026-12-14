@@ -134,3 +134,11 @@ confere a nota com as regras da auditoria antes de transmitir e envia à SEFAZ p
   da NFC-e (IA como reserva, se houver ANTHROPIC_API_KEY) e busca o XML na SEFAZ.
 - **Automação:** `/cron/captura` chamado de hora em hora pelo GitHub Actions (`captura-sefaz.yml`) e também
   disparado pelos acessos ao sistema. Código: `app/captura.py` e `app/web_captura.py`.
+
+## Zaltrix Perfumaria (versão 4.3)
+
+Empresa › *Perfumaria*: importa a planilha de produtos (ou traz das notas) e, para cada item de higiene pessoal,
+cosméticos e perfumes, mostra categoria, NCM e CEST corretos, monofásico, IBS/CBS (cheia, Anexo VIII 200035 ou
+saúde menstrual 200013), descrição padronizada, marca, conteúdo e margem. Aprovar alimenta a base compartilhada por EAN.
+Também confere as notas dos fornecedores e exporta a planilha corrigida. Código: `app/perfumaria.py`,
+`app/web_perfumaria.py`, regras em `app/data/perfumaria.csv`.

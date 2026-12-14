@@ -49,6 +49,16 @@ def classificar(codigo: str | None, descricao: str | None, ncm: str | None,
             justificativa=f"{zero.principio_ativo.title()} está na lista de alíquota zero ({zero.finalidade}; {zero.versao})."
             + ("" if cod else " Cadastre na tabela cClassTrib o código de alíquota zero de medicamentos e reclassifique."),
         )
+    ncm_d = "".join(c for c in str(ncm or "") if c.isdigit())
+    if ncm_d == "96190000":
+        # mesmo NCM, dois tratamentos: absorventes/tampões/coletores (zero) x fraldas (60%)
+        import re as _re
+        desc = (descricao or "").upper()
+        if _re.search(r"ABSORVENTE|TAMPAO|TAMPÃO|COLETOR MENSTRUAL|CALCINHA ABSORVENTE|PROTETOR DIARIO|PROTETOR DIÁRIO", desc):
+            return Sugestao(cst="200", cclasstrib="200013", reducao_pct=Decimal(100), imposto_seletivo=False,
+                            confianca=0.8, fonte="tabela",
+                            justificativa="NCM 9619.00.00 com descrição de produto de saúde menstrual: alíquota zero "
+                                          "(art. 147 da LC 214/2025), desde que cumpra as normas da Anvisa.")
     if regra is not None:
         conf = 0.9 if regra.validado else 0.75
         if len(regra.ncm_prefixo) <= 2:

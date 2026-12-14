@@ -40,3 +40,12 @@ ncm_prefixo,grupo,cst,cclasstrib,reducao_pct,imposto_seletivo,fundamento,validad
 3303,Perfumes,000,000001,0,N,Perfumaria: tributação integral,N
 3304,Produtos de beleza e dermocosméticos,000,000001,0,N,Cosméticos: tributação integral,N
 3305,Preparações capilares,000,000001,0,N,Higiene pessoal: conferir enquadramento,N
+34011190,Sabonetes de toucador,200,200035,60,N,Anexo VIII (art. 136): redução de 60%,N
+34011900,Sabões em barra,200,200035,60,N,Anexo VIII (art. 136): redução de 60%,N
+33061000,Cremes dentais,200,200035,60,N,Anexo VIII (art. 136): redução de 60%,N
+96032100,Escovas de dentes,200,200035,60,N,Anexo VIII (art. 136): redução de 60%,N
+48181000,Papel higiênico,200,200035,60,N,Anexo VIII (art. 136): redução de 60%,N
+38089419,Água sanitária,200,200035,60,N,Anexo VIII (art. 136): redução de 60%,N
+96190000,Fraldas e absorventes,200,200035,60,N,Fraldas: Anexo VIII (60%). Absorventes e tampões: alíquota zero (art. 147 - cClassTrib 200013),N
+3306,Higiene bucal,000,000001,0,N,Fora do Anexo VIII: tributação integral,N
+3307,Desodorantes e outras preparações de perfumaria,000,000001,0,N,Perfumaria: tributação integral,N

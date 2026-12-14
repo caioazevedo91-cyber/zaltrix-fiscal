@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "4.2.1"
+VERSAO = "4.3.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -46,6 +46,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .gestao import bp as gestao_bp
     from .web_emissao import bp as emissao_bp
     from .web_captura import bp as captura_bp
+    from .web_perfumaria import bp as perfumaria_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(web_bp)
@@ -56,6 +57,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(gestao_bp)
     app.register_blueprint(emissao_bp)
     app.register_blueprint(captura_bp)
+    app.register_blueprint(perfumaria_bp)
 
     app.config.setdefault("ROTINA_AUTOMATICA", not app.config.get("TESTING")
                           and os.environ.get("ROTINA_AUTOMATICA", "1") == "1")

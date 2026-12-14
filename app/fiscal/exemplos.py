@@ -28,7 +28,7 @@ PRODUTOS = [
     ("ACU001", "ACUCAR CRISTAL 1KG", "17011400", Decimal("5.29")),
 ]
 
-# (código, descrição, NCM, preço, EAN, tipo) — tipo: med (redução 60%), zero (lista zero), cheio
+# (código, descrição, NCM, preço, EAN, tipo) — tipo: med (redução 60%), zero (lista zero), hig (Anexo VIII, 60%), cheio
 PRODUTOS_FARMACIA = [
     ("MED001", "DIPIRONA SODICA 500MG 10 COMP", "30049099", Decimal("8.90"), "7891000000011", "med"),
     ("MED002", "LOSARTANA POTASSICA 50MG 30 COMP", "30049069", Decimal("14.50"), "7891000000028", "med"),
@@ -37,7 +37,7 @@ PRODUTOS_FARMACIA = [
     ("MED005", "ABACAVIR 300MG 60 COMP", "30049069", Decimal("189.00"), "7891000000059", "zero"),
     ("PER001", "PERFUME FEMININO 100ML", "33030010", Decimal("129.90"), "7891000000066", "cheio"),
     ("DER001", "PROTETOR SOLAR FPS50 200ML", "33049990", Decimal("69.90"), "7891000000073", "cheio"),
-    ("HIG001", "CREME DENTAL 90G", "33061000", Decimal("6.49"), "7891000000080", "cheio"),
+    ("HIG001", "CREME DENTAL 90G", "33061000", Decimal("6.49"), "7891000000080", "hig"),
     ("SUP001", "SUPLEMENTO VITAMINA C 60 CAPS", "21069030", Decimal("39.90"), "7891000000097", "cheio"),
 ]
 
@@ -158,6 +158,8 @@ def gerar_nota_farmacia(numero: int, cnpj_emit: str, nome_emit: str, erro: str |
             if erro == "med_sem_reducao":
                 cst, cclass, fator = "000", "000001", Decimal(1)
                 erro = "feito"
+        elif tipo == "hig":
+            cst, cclass, fator = "200", "200035", Decimal("0.4")
         elif tipo == "zero":
             cst, cclass, fator = "200", "200009", D0
             if erro == "zero_cobrado":
@@ -181,8 +183,9 @@ def gerar_nota_compra(numero: int, cnpj_fornecedor: str, nome_fornecedor: str, c
     rnd = random.Random(seed if seed is not None else numero)
     itens = []
     for cod, desc, ncm, preco, ean, tipo in rnd.sample(PRODUTOS_FARMACIA, k=rnd.randint(3, 6)):
-        fator = Decimal("0.4") if tipo == "med" else D0 if tipo == "zero" else Decimal(1)
-        cst, cclass = ("200", "200032") if tipo == "med" else ("200", "200009") if tipo == "zero" else ("000", "000001")
+        fator = Decimal("0.4") if tipo in ("med", "hig") else D0 if tipo == "zero" else Decimal(1)
+        cst, cclass = (("200", "200032") if tipo == "med" else ("200", "200035") if tipo == "hig"
+                       else ("200", "200009") if tipo == "zero" else ("000", "000001"))
         itens.append({"cod": "D" + cod, "desc": desc, "ncm": ncm, "preco": (preco * Decimal("0.6")).quantize(Decimal("0.01")),
                       "qtd": Decimal(rnd.randint(10, 60)), "ean": ean, "cst": cst, "cclass": cclass,
                       "fator": fator, "p_cbs": Decimal("0.90")})

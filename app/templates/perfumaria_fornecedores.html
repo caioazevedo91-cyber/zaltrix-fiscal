@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Perfumaria · fornecedores{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> › <a href="{{ url_for('perfumaria.painel', eid=e.id) }}">Perfumaria</a> ›</p>
+<h1>Notas dos fornecedores</h1>
+<p class="suave">Confere se o IBS/CBS que os distribuidores mandam nas notas de perfumaria está certo. Redução indevida põe o crédito em risco; imposto cheio onde há redução encarece a compra.</p>
+{% if por_forn %}
+<div class="tabela-wrap" style="margin-bottom:1rem"><table>
+  <thead><tr><th>Fornecedor</th><th class="num">Itens com divergência</th><th class="num">Críticos</th></tr></thead>
+  <tbody>{% for cnpj, f in por_forn %}<tr><td>{{ f.nome }}<br><span class="pequeno suave">{{ cnpj|cnpj }}</span></td><td class="num">{{ f.n }}</td><td class="num">{{ f.critico }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Nota</th><th>Produto</th><th>Veio</th><th>Esperado</th><th>Situação</th></tr></thead>
+  <tbody>{% for x in achados %}
+  <tr><td><a href="{{ url_for('web.nota', nid=x.r.nota_id) }}">{{ x.r.numero }}</a><br><span class="pequeno suave">{{ x.r.emit_nome }}</span></td>
+    <td>{{ x.r.descricao }}<br><span class="pequeno suave">NCM {{ fmt_ncm(x.r.ncm or '') }} · {{ x.r.v_prod|brl }}</span></td>
+    <td>{{ x.r.cclasstrib }}</td><td>{{ x.a.cclasstrib }}<br><span class="pequeno suave">{{ x.a.tratamento }}</span></td>
+    <td><span class="selo {{ x.sev }}">{{ 'Crítico' if x.sev == 'critico' else 'Atenção' }}</span><br><span class="pequeno">{{ x.txt }}</span></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Nenhuma divergência nas notas de compra de perfumaria. {% if not total %}Ligue a busca automática na SEFAZ ou envie as notas de compra para conferir.{% endif %}</p></div>
+{% endif %}
+{% endblock %}

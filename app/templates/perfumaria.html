@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block titulo %}Perfumaria · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<style>
+  .pf-tabela td { vertical-align: top; }
+  .pf-sug { color: var(--verde, #127a4b); font-weight: 600; }
+  .pf-prob { margin: .15rem 0 0; padding-left: 1rem; font-size: .82rem; }
+  .pf-prob li.critico { color: var(--vermelho, #b42318); }
+  .pf-prob li.atencao { color: #b54708; }
+  .pf-prob li.info { color: var(--suave, #667085); }
+</style>
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>Perfumaria</h1>
+    <p class="suave">Cadastro e fiscal de higiene pessoal, cosméticos e perfumes: NCM, CEST, monofásico, IBS/CBS, descrição padronizada e margem.</p>
+  </div>
+  <div class="acoes">
+    <a class="botao claro" href="{{ url_for('perfumaria.fornecedores', eid=e.id) }}">Notas dos fornecedores</a>
+    <a class="botao claro" href="{{ url_for('perfumaria.consulta') }}">Consulta rápida</a>
+    {% if total %}<a class="botao" href="{{ url_for('perfumaria.exportar', eid=e.id) }}">Baixar planilha corrigida</a>{% endif %}
+  </div>
+</div>
+
+<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+  <form class="cartao" method="post" enctype="multipart/form-data" action="{{ url_for('perfumaria.importar', eid=e.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <h3 style="margin-top:0">1. Trazer os produtos</h3>
+    <p class="pequeno suave">Exporte a lista de produtos do sistema da loja (Excel ou CSV) com as colunas que tiver: EAN, código, descrição, NCM, CEST, custo, preço.</p>
+    <input type="file" name="planilha" accept=".xlsx,.xlsm,.csv,.txt" required>
+    <label style="font-weight:400;margin-top:.4rem"><input type="checkbox" name="so_perfumaria" value="1" checked> Ignorar o que não for perfumaria (medicamentos, alimentos)</label>
+    <p style="margin:.6rem 0 0"><button class="botao mini">Importar planilha</button></p>
+  </form>
+  <div class="cartao">
+    <h3 style="margin-top:0">Ou usar as notas</h3>
+    <p class="pequeno suave">Puxa os produtos de perfumaria que já apareceram nas notas desta empresa.</p>
+    <form method="post" action="{{ url_for('perfumaria.das_notas', eid=e.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="botao claro mini">Trazer das notas</button></form>
+    <form method="post" action="{{ url_for('perfumaria.margem', eid=e.id) }}" style="margin-top:.8rem;display:flex;gap:.4rem;align-items:end">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <div><label for="margem" class="pequeno">Meta de margem (%)</label><input id="margem" name="margem" value="{{ meta|num(0) }}" inputmode="decimal" style="max-width:90px"></div>
+      <button class="botao claro mini">Salvar</button>
+    </form>
+  </div>
+</div>
+
+{% if total %}
+<div class="grade" style="margin-top:1rem">
+  <div class="cartao"><div class="numero">{{ total|inteiro }}</div><div class="rotulo">produtos analisados</div></div>
+  <div class="cartao"><div class="numero vermelho">{{ contagem.critico|inteiro }}</div><div class="rotulo">com erro crítico</div></div>
+  <div class="cartao"><div class="numero">{{ contagem.atencao|inteiro }}</div><div class="rotulo">pedem atenção</div></div>
+  <div class="cartao"><div class="numero verde">{{ (contagem.ok + contagem.info)|inteiro }}</div><div class="rotulo">certos</div></div>
+</div>
+<p class="suave pequeno" style="margin:.6rem 0">Na reforma: <b>{{ reducao }}</b> com redução de 60% (Anexo VIII) · <b>{{ zero }}</b> com alíquota zero (saúde menstrual) · o resto com alíquota cheia. <b>{{ mono }}</b> monofásicos de PIS/Cofins.
+  {% for gname, n in por_grupo[:8] %}{{ ' · ' if not loop.first else ' | Grupos: ' }}{{ gname }} {{ n }}{% endfor %}</p>
+
+<form class="filtros" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar produto, EAN ou código">
+  <select name="grupo" onchange="this.form.submit()"><option value="">Todos os grupos</option>{% for x in grupos %}<option {{ 'selected' if grupo == x }}>{{ x }}</option>{% endfor %}</select>
+  <select name="sev" onchange="this.form.submit()"><option value="">Todas as situações</option>{% for k, v in severidades.items() %}<option value="{{ k }}" {{ 'selected' if sev == k }}>{{ v }}</option>{% endfor %}</select>
+  <button class="botao claro mini">Filtrar</button>
+</form>
+
+<form method="post" action="{{ url_for('perfumaria.aprovar', eid=e.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <div class="acoes" style="margin:.4rem 0">
+    <button class="botao verde mini">Aprovar sugestões dos marcados</button>
+    <label class="pequeno" style="font-weight:400"><input type="checkbox" id="marcar-todos"> marcar todos da tela</label>
+    <span class="pequeno suave">Mostrando {{ linhas|length }} de {{ filtrados }}.</span>
+  </div>
+  <div class="tabela-wrap"><table class="pf-tabela">
+    <thead><tr><th></th><th>Produto</th><th>Categoria</th><th>NCM</th><th>CEST</th><th>IBS/CBS</th><th class="num">Margem</th><th>O que corrigir</th></tr></thead>
+    <tbody>{% for it, a in linhas %}
+    <tr>
+      <td>{% if not it.aprovado and a.categoria %}<input type="checkbox" name="ids" value="{{ it.id }}" class="pf-marca">{% elif it.aprovado %}<span class="selo ok" title="Aprovado">✓</span>{% endif %}</td>
+      <td><b>{{ it.descricao }}</b>
+        {% if a.descricao_padrao != it.descricao %}<br><span class="pequeno pf-sug">→ {{ a.descricao_padrao }}</span>{% endif %}
+        <br><span class="pequeno suave">{{ it.ean or 'sem EAN' }}{% if a.marca %} · {{ a.marca }}{% endif %}{% if a.conteudo %} · {{ a.conteudo }}{% endif %}</span></td>
+      <td>{{ a.categoria.nome if a.categoria else '—' }}<br><span class="pequeno suave">{{ a.fonte }}</span></td>
+      <td>{{ fmt_ncm(it.ncm or '') or '—' }}{% if a.ncm_sugerido and a.ncm_sugerido != (it.ncm or '') %}<br><span class="pequeno pf-sug">→ {{ fmt_ncm(a.ncm_sugerido) }}</span>{% endif %}</td>
+      <td>{{ a.cest_sugerido or '—' }}{% if a.monofasico %}<br><span class="selo info" title="PIS/Cofins recolhido na indústria">monofásico</span>{% endif %}</td>
+      <td><span class="selo {{ 'ok' if a.reducao == 100 else 'atencao' if a.reducao == 60 else 'neutro' }}">{{ a.tratamento }}</span><br><span class="pequeno suave">{{ a.cst }} / {{ a.cclasstrib }}</span></td>
+      <td class="num">{% if a.margem is not none %}{{ a.margem|num(1) }}%{% endif %}{% if a.preco_sugerido %}<br><span class="pequeno suave">p/ meta: {{ a.preco_sugerido|brl }}</span>{% endif %}</td>
+      <td><span class="selo {{ {'critico':'critico','atencao':'atencao','info':'neutro','ok':'ok'}[a.pior] }}">{{ severidades[a.pior] }}</span>
+        <ul class="pf-prob">{% for p in a.problemas %}<li class="{{ p.severidade }}">{{ p.texto }}</li>{% endfor %}</ul></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</form>
+<form method="post" action="{{ url_for('perfumaria.limpar', eid=e.id) }}" onsubmit="return confirm('Apagar a lista de perfumaria desta empresa?')" style="margin-top:1rem">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="botao claro mini">Apagar a lista e começar de novo</button>
+</form>
+<script>
+document.getElementById('marcar-todos').addEventListener('change', function () {
+  var v = this.checked; document.querySelectorAll('.pf-marca').forEach(function (c) { c.checked = v; });
+});
+</script>
+{% else %}
+<div class="cartao" style="margin-top:1rem"><p>Nenhum produto ainda. Importe a planilha do sistema da loja ou traga das notas.</p>
+<p class="pequeno suave">O Zaltrix identifica o tipo de cada produto pelo nome e mostra: NCM e CEST corretos, se é monofásico, se tem redução de 60% ou alíquota zero na reforma, a descrição padronizada e a margem.</p></div>
+{% endif %}
+<p class="pequeno suave" style="margin-top:1rem">Regras: Anexo VIII e art. 147 da LC 214/2025; CEST do Convênio ICMS 142/2018 (segmento 20). Confirme com o contador responsável; a substituição tributária do ICMS depende do estado.</p>
+{% endblock %}
