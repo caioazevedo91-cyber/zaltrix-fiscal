@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,3 +25,10 @@ jobs:
         with:
           name: zaltrix-fiscal-aab
           path: android/app/build/outputs/bundle/release/*.aab
+      - name: Guardar o AAB no ramo android-build (para assinar fora do GitHub)
+        run: |
+          mkdir /tmp/saida && cp android/app/build/outputs/bundle/release/*.aab /tmp/saida/zaltrix-fiscal-${{ inputs.version_code }}-sem-assinatura.aab
+          cd /tmp/saida && git init -q && git checkout -q -b android-build
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add . && git commit -qm "AAB versão ${{ inputs.version_name }} (${{ inputs.version_code }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-build
