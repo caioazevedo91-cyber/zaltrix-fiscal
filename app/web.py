@@ -11,7 +11,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
                    url_for)
 from werkzeug.security import generate_password_hash
 
-from .auth import EMAIL_RE, dono_obrigatorio, equipe_obrigatoria, login_obrigatorio, validar_senha
+from .auth import senha_provisoria, EMAIL_RE, dono_obrigatorio, equipe_obrigatoria, login_obrigatorio, validar_senha
 from . import saude
 from .db import get_db, parametro, referencia, registrar
 from .fiscal.auditor import FUNDAMENTO, REGRAS
@@ -400,6 +400,14 @@ def equipe():
         elif acao == "marca":
             erro = _salvar_marca(db)
             flash(erro or "Marca atualizada. Ela aparece nas telas e nos relatórios em PDF.", "erro" if erro else "ok")
+        elif acao == "nova_senha":
+            uid = int(request.form.get("usuario_id", 0))
+            alvo = db.execute("SELECT nome FROM usuarios WHERE id=? AND escritorio_id=?", (uid, g.escritorio["id"])).fetchone()
+            if alvo is None:
+                abort(404)
+            provisoria = senha_provisoria()
+            db.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (generate_password_hash(provisoria), uid))
+            flash(f"Senha provisória de {alvo['nome']}: {provisoria} — envie por um canal seguro. Ela vale até ser trocada em Minha senha.", "ok")
         elif acao == "remover":
             uid = int(request.form.get("usuario_id", 0))
             if uid == g.usuario["id"]:

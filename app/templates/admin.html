@@ -28,6 +28,12 @@
   {% endfor %}
 </div>
 
+<h2>Senha esquecida</h2>
+<div class="cartao form"><form method="post" action="{{ url_for('admin.admin_senha_provisoria') }}" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:end">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <div style="flex:1;min-width:220px"><label>E-mail do usuário</label><input type="email" name="email" required></div>
+  <button class="botao">Gerar senha provisória</button></form></div>
+
 <h2>Escritórios clientes ({{ escritorios|length }})</h2>
 <div class="tabela-wrap"><table>
   <thead><tr><th>Escritório</th><th class="num">Empresas</th><th class="num">Notas</th><th class="num">Usuários</th><th>Desde</th><th>Plano</th></tr></thead>

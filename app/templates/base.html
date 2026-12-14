@@ -58,7 +58,7 @@
   <div class="folha">
     <div class="folha-topo"><b>{{ escritorio.nome }}</b><button type="button" class="fechar-mais" aria-label="Fechar">✕</button></div>
     <div class="folha-links"></div>
-    <p class="pequeno" style="text-align:center;margin:.8rem 0 0"><a href="{{ url_for('auth.privacidade') }}">Privacidade</a> · <a href="{{ url_for('auth.excluir_conta') }}" style="color:var(--vermelho)">Excluir conta</a></p>
+    <p class="pequeno" style="text-align:center;margin:.8rem 0 0"><a href="{{ url_for('auth.privacidade') }}">Privacidade</a> · <a href="{{ url_for('auth.minha_senha') }}">Minha senha</a> · <a href="{{ url_for('auth.excluir_conta') }}" style="color:var(--vermelho)">Excluir conta</a></p>
     <button type="button" class="botao verde instalar-app" hidden style="width:100%;justify-content:center;margin-top:.8rem">Instalar o app no celular</button>
     <p class="dica-ios pequeno suave" hidden>No iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</p>
   </div>

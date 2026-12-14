@@ -14,6 +14,7 @@
       <p style="margin-top:1.2rem"><button class="botao">Entrar</button></p>
     </form>
   </div>
+  <p class="suave pequeno" style="text-align:center">Esqueceu a senha? Peça ao responsável do seu escritório uma senha provisória (menu Equipe). Se você é o responsável, escreva para <a href="mailto:{{ config.CONTATO_EMAIL }}">{{ config.CONTATO_EMAIL }}</a> pelo e-mail cadastrado.</p>
   <p class="suave" style="text-align:center">Ainda não tem conta? <a href="{{ url_for('auth.cadastrar') }}">Crie grátis</a></p>
 </div>
 {% endblock %}

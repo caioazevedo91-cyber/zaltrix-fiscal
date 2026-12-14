@@ -143,6 +143,25 @@ def escritorio_plano(eid):
     return redirect(url_for("admin.inicio"))
 
 
+@bp.post("/senha-provisoria")
+@superadmin_obrigatorio
+def admin_senha_provisoria():
+    from werkzeug.security import generate_password_hash
+    from .auth import senha_provisoria
+    email = request.form.get("email", "").strip().lower()
+    db = get_db()
+    u = db.execute("SELECT id, nome FROM usuarios WHERE lower(email)=?", (email,)).fetchone()
+    if u is None:
+        flash("Nenhum usuário com esse e-mail.", "erro")
+    else:
+        prov = senha_provisoria()
+        db.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (generate_password_hash(prov), u["id"]))
+        registrar("senha_provisoria", email, None, g.usuario["id"])
+        db.commit()
+        flash(f"Senha provisória de {u['nome']} ({email}): {prov} — confirme a identidade antes de enviar.", "ok")
+    return redirect(url_for("admin.inicio"))
+
+
 # ---------------------------------------------------------------- base de conhecimento
 CATEGORIAS = {"ajuda": "Como usar o sistema", "legislacao": "Legislação", "regra": "Regras de auditoria",
               "farmacia": "Farmácias"}

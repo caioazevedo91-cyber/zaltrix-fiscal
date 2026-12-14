@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "3.2.0"
+VERSAO = "3.3.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -34,6 +34,7 @@ def create_app(config: dict | None = None) -> Flask:
         app.config.update(config)
 
     dbmod.inicializar(app.config["DATABASE"])
+    _sincronizar_superadmins(app.config["DATABASE"], app.config["SUPERADMIN_EMAILS"])
     app.teardown_appcontext(dbmod.fechar_db)
 
     from .auth import bp as auth_bp, carregar_usuario
@@ -167,3 +168,20 @@ def create_app(config: dict | None = None) -> Flask:
                                   "calculadora": parametro("calculadora_versao")}}
 
     return app
+
+
+DEMO_EMAIL = "demo@zaltrix.com.br"
+
+
+def _sincronizar_superadmins(caminho: str, emails: list[str]) -> None:
+    """Quem administra a plataforma vem só de SUPERADMIN_EMAILS. A conta de demonstração nunca é admin,
+    porque a senha dela é pública (loja de apps, apresentações)."""
+    from . import db as dbmod
+    validos = [e for e in emails if e != DEMO_EMAIL]
+    con = dbmod.conectar(caminho)
+    try:
+        marcas = ",".join("?" * len(validos)) or "''"
+        con.execute(f"UPDATE usuarios SET superadmin = CASE WHEN lower(email) IN ({marcas}) THEN 1 ELSE 0 END", validos)
+        con.commit()
+    finally:
+        con.close()

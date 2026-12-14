@@ -5,11 +5,15 @@
 <p class="suave">{{ escritorio.nome }} · plano {{ escritorio.plano }} · {{ uso }} de {{ escritorio.limite_cnpjs }} empresas usadas</p>
 
 <h2>Pessoas com acesso</h2>
+<p class="suave pequeno">Para trocar a sua senha, use <a href="{{ url_for('auth.minha_senha') }}">Minha senha</a>.</p>
 <div class="tabela-wrap"><table>
   <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th></th></tr></thead>
   <tbody>{% for m in membros %}
     <tr><td>{{ m.nome }}</td><td>{{ m.email }}</td><td>{% if m.empresa_id %}Cliente: {{ m.empresa_nome }}{% elif m.papel == 'dono' %}Dono{% else %}Membro{% endif %}</td>
       <td>{% if usuario.papel == 'dono' and m.id != usuario.id %}
+        <form method="post" style="margin:0 0 .3rem">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="nova_senha">
+          <input type="hidden" name="usuario_id" value="{{ m.id }}"><button class="botao claro mini">Senha provisória</button></form>
         <form method="post" onsubmit="return confirm('Remover {{ m.nome }}?')" style="margin:0">
           <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="remover">
           <input type="hidden" name="usuario_id" value="{{ m.id }}"><button class="botao claro mini">Remover</button></form>

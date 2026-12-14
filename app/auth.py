@@ -134,7 +134,7 @@ def cadastrar():
         cnpj = "".join(c for c in dados["cnpj"] if c.isdigit())
         eid = db.execute("INSERT INTO escritorios (nome, cnpj, api_token) VALUES (?,?,?)",
                          (dados["escritorio"], cnpj, "zf_" + secrets.token_urlsafe(32))).lastrowid
-        superadmin = int(dados["email"] in current_app.config["SUPERADMIN_EMAILS"])
+        superadmin = int(dados["email"] in current_app.config["SUPERADMIN_EMAILS"] and dados["email"] != "demo@zaltrix.com.br")
         uid = db.execute(
             "INSERT INTO usuarios (escritorio_id, nome, email, senha_hash, papel, superadmin) VALUES (?,?,?,?,?,?)",
             (eid, dados["nome"], dados["email"], generate_password_hash(senha), "dono", superadmin)).lastrowid
@@ -181,3 +181,31 @@ def excluir_conta():
 @bp.get("/privacidade")
 def privacidade():
     return render_template("privacidade.html")
+
+
+def senha_provisoria() -> str:
+    """Senha provisória fácil de ditar: 3 grupos de letras e números."""
+    alfabeto = "abcdefghjkmnpqrstuvwxyz23456789"
+    return "-".join("".join(secrets.choice(alfabeto) for _ in range(4)) for _ in range(3))
+
+
+@bp.route("/minha-senha", methods=["GET", "POST"])
+@login_obrigatorio
+def minha_senha():
+    if request.method == "POST":
+        u = g.usuario
+        nova = request.form.get("nova", "")
+        if not check_password_hash(u["senha_hash"], request.form.get("atual", "")):
+            flash("A senha atual não confere.", "erro")
+        elif nova != request.form.get("confirmar", ""):
+            flash("A confirmação é diferente da nova senha.", "erro")
+        elif (erro := validar_senha(nova)):
+            flash(erro, "erro")
+        else:
+            db = get_db()
+            db.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (generate_password_hash(nova), u["id"]))
+            db.commit()
+            flash("Senha alterada.", "ok")
+            return redirect(url_for("web.painel"))
+        return redirect(url_for("auth.minha_senha"))
+    return render_template("minha_senha.html")

@@ -33,7 +33,7 @@ def main():
         return
     eid = con.execute("INSERT INTO escritorios (nome, cnpj, plano, limite_cnpjs, api_token) VALUES (?,?,?,?,?)",
                       ("Contabilidade Demonstração", "11222333000144", "pro", 80, "zf_demo_token_troque")).lastrowid
-    con.execute("INSERT INTO usuarios (escritorio_id, nome, email, senha_hash, papel, superadmin) VALUES (?,?,?,?,?,1)",
+    con.execute("INSERT INTO usuarios (escritorio_id, nome, email, senha_hash, papel, superadmin) VALUES (?,?,?,?,?,0)",
                 (eid, "Usuário Demo", EMAIL, generate_password_hash(SENHA), "dono"))
     ref = referencia(con)
     for cnpj, nome, regime, qtd, taxa, seed in EMPRESAS:
