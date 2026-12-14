@@ -54,7 +54,11 @@ def _p(v: Decimal) -> str:
 
 
 def _chave(cnpj: str, ano: int, modelo: str, numero: int) -> str:
-    return f"31{str(ano)[2:]}10{cnpj}{modelo}001{numero:09d}1{numero:08d}"[:44].ljust(44, "0")
+    """Chave de exemplo com dígito verificador válido (módulo 11)."""
+    c43 = f"31{str(ano)[2:]}10{cnpj}{modelo}001{numero:09d}1{numero:08d}"[:43].ljust(43, "0")
+    pesos = [2, 3, 4, 5, 6, 7, 8, 9]
+    r = sum(int(d) * pesos[i % 8] for i, d in enumerate(reversed(c43))) % 11
+    return c43 + str(0 if r in (0, 1) else 11 - r)
 
 
 def _montar(numero, cnpj_emit, nome_emit, itens, ano=2026, crt="3", modelo="55", dest=None,

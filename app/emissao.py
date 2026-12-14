@@ -58,6 +58,13 @@ class ErroEmissao(Exception):
     pass
 
 
+def _cabecalhos(c) -> dict:
+    """Aceita dicionário de cabeçalhos ou só o content-type (testes antigos)."""
+    if isinstance(c, dict):
+        return {str(k).lower(): v for k, v in c.items()}
+    return {"content-type": c or ""}
+
+
 # ---------------------------------------------------------------- configuração da empresa
 def config_padrao(empresa) -> dict:
     simples = empresa["regime"] == "simples"
@@ -572,14 +579,15 @@ class Focus:
         self.token = token
         self.timeout = timeout
         self.transporte = transporte or self._http
+        self.ultimos_cabecalhos: dict = {}
 
     def _http(self, metodo: str, url: str, corpo: bytes | None, cabecalhos: dict):
         req = urllib.request.Request(url, data=corpo, method=metodo, headers=cabecalhos)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                return r.status, r.read(), r.headers.get("Content-Type", "")
+                return r.status, r.read(), {k.lower(): v for k, v in r.headers.items()}
         except urllib.error.HTTPError as e:
-            return e.code, e.read(), e.headers.get("Content-Type", "") if e.headers else ""
+            return e.code, e.read(), {k.lower(): v for k, v in (e.headers.items() if e.headers else [])}
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise ErroEmissao(f"Não foi possível falar com a Focus NFe ({e}). Tente de novo em instantes.") from e
 
@@ -590,7 +598,8 @@ class Focus:
         if dados is not None:
             corpo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
             cab["Content-Type"] = "application/json"
-        status, bruto, tipo = self.transporte(metodo, self.base + caminho, corpo, cab)
+        status, bruto, cabecalhos = self.transporte(metodo, self.base + caminho, corpo, cab)
+        self.ultimos_cabecalhos = _cabecalhos(cabecalhos)
         try:
             js = json.loads(bruto.decode("utf-8") or "{}") if bruto else {}
         except (ValueError, UnicodeDecodeError):
@@ -619,10 +628,35 @@ class Focus:
         if not url.startswith(("https://api.focusnfe.com.br", "https://homologacao.focusnfe.com.br")):
             raise ErroEmissao("Endereço de arquivo inesperado.")
         auth = base64.b64encode(f"{self.token}:".encode()).decode()
-        status, bruto, tipo = self.transporte("GET", url, None, {"Authorization": f"Basic {auth}"})
+        status, bruto, cabecalhos = self.transporte("GET", url, None, {"Authorization": f"Basic {auth}"})
         if status != 200:
             raise ErroEmissao(f"Não consegui baixar o arquivo na Focus NFe (código {status}).")
-        return bruto, tipo
+        return bruto, _cabecalhos(cabecalhos).get("content-type", "")
+
+    # ------------------------------------------------ notas recebidas (emitidas contra o CNPJ)
+    def recebidas(self, cnpj: str, versao: int = 0):
+        """Lista até 100 notas recebidas com versão maior que `versao`. Devolve (status, itens, versão máxima)."""
+        status, js = self._chamar("GET", f"/v2/nfes_recebidas?cnpj={cnpj}&versao={int(versao)}")
+        itens = js if isinstance(js, list) else []
+        try:
+            maxima = int(self.ultimos_cabecalhos.get("x-max-version") or 0)
+        except ValueError:
+            maxima = 0
+        if not maxima and itens:
+            maxima = max(int(i.get("versao") or 0) for i in itens)
+        return status, itens, maxima, (js if isinstance(js, dict) else {})
+
+    def manifestar(self, chave: str, tipo: str = "ciencia"):
+        return self._chamar("POST", f"/v2/nfes_recebidas/{chave}/manifesto", {"tipo": tipo})
+
+    def xml_recebida(self, chave: str):
+        """XML completo de uma nota recebida. Devolve (status, bytes)."""
+        auth = base64.b64encode(f"{self.token}:".encode()).decode()
+        status, bruto, _ = self.transporte("GET", f"{self.base}/v2/nfes_recebidas/{chave}.xml", None,
+                                           {"Authorization": f"Basic {auth}", "Accept": "application/xml"})
+        if status == 401:
+            raise ErroEmissao("A Focus NFe recusou o token. Confira o token em Configurar emissão.")
+        return status, bruto or b""
 
 
 def mensagem_erro(js: dict) -> str:

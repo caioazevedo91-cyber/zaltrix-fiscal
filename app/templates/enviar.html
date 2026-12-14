@@ -2,7 +2,8 @@
 {% block titulo %}Enviar notas{% endblock %}
 {% block conteudo %}
 <h1>Enviar notas</h1>
-<p class="suave">Envie os XML de NF-e e NFC-e, um por um ou vários dentro de um arquivo .zip (até 20 mil notas por envio).</p>
+<p class="suave">Envie os XML de NF-e e NFC-e (um por um ou num .zip com até 20 mil notas), ou o <b>DANFE em PDF ou foto</b>: o sistema lê a chave de acesso e busca o XML na SEFAZ.</p>
+<div class="aviso info" style="max-width:720px">Não quer mais pedir XML ao cliente? Ligue a <a href="{{ url_for('captura.visao_geral') }}">busca automática na SEFAZ</a>: as notas de compra chegam sozinhas, de hora em hora.</div>
 <div class="cartao" style="max-width:720px">
   <form method="post" enctype="multipart/form-data" id="form-envio">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
@@ -13,8 +14,9 @@
     </select>
     <p class="suave pequeno">Escolhendo uma empresa, notas emitidas por outros CNPJs entram como notas de entrada (compras).</p>
     <div class="envio" style="margin-top:1rem">
-      <b>Arquivos .xml ou .zip</b>
-      <input type="file" name="arquivos" accept=".xml,.zip" multiple required>
+      <b>Arquivos .xml, .zip, PDF do DANFE ou foto</b>
+      <input type="file" name="arquivos" accept=".xml,.zip,.pdf,.jpg,.jpeg,.png,.webp,image/*,application/pdf" multiple required>
+      <span class="suave pequeno">Foto do DANFE: tire reta, com o código de barras inteiro e nítido.</span>
       <span class="suave pequeno">Tamanho máximo por envio: 200 MB</span>
     </div>
     <p style="margin-top:1rem"><button class="botao" id="btn-enviar">Enviar e auditar</button></p>

@@ -124,3 +124,13 @@ confere a nota com as regras da auditoria antes de transmitir e envia à SEFAZ p
 - Ambientes: simulação (sem token), homologação (teste) e produção.
 - Autorizada em produção: o XML oficial entra na auditoria como nota de saída. Cancelamento e carta de correção na tela da nota.
 - Código: `app/emissao.py` (cálculo, prévia, cliente Focus) e `app/web_emissao.py` (telas).
+
+## Busca automática na SEFAZ e leitura de DANFE (versão 4.2)
+
+- **Busca na SEFAZ:** com o token de produção da Focus NFe (certificado A1 cadastrado lá) e a opção ligada em
+  *Configurar emissão*, o sistema busca de hora em hora as NF-e emitidas contra o CNPJ, registra a ciência quando
+  só vem o resumo, baixa o XML completo e coloca na auditoria. Canceladas saem sozinhas. Tela: empresa › *Notas da SEFAZ*.
+- **DANFE em PDF ou foto:** em *Enviar notas*. Lê a chave pelo texto do PDF, código de barras (Code128) ou QR Code
+  da NFC-e (IA como reserva, se houver ANTHROPIC_API_KEY) e busca o XML na SEFAZ.
+- **Automação:** `/cron/captura` chamado de hora em hora pelo GitHub Actions (`captura-sefaz.yml`) e também
+  disparado pelos acessos ao sistema. Código: `app/captura.py` e `app/web_captura.py`.

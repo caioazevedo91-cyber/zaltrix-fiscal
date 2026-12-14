@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Notas da SEFAZ{% endblock %}
+{% block conteudo %}
+<h1>Notas da SEFAZ</h1>
+<p class="suave">O Zaltrix busca sozinho, de hora em hora, as notas de compra emitidas contra o CNPJ de cada empresa, confere e coloca na auditoria. Também dá para enviar o DANFE em PDF ou foto em <a href="{{ url_for('web.enviar') }}">Enviar notas</a>.</p>
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Empresa</th><th>Busca automática</th><th>Última busca (UTC)</th><th class="num">Capturadas</th><th class="num">Aguardando XML</th><th></th></tr></thead>
+  <tbody>{% for l in linhas %}
+  <tr>
+    <td><b>{{ l.e.razao_social }}</b><br><span class="pequeno suave">{{ l.e.cnpj|cnpj }}</span></td>
+    <td>{% if l.cfg.captura_automatica and l.cfg.token_producao %}<span class="selo ok">Ligada</span>
+        {% elif l.cfg.token_producao %}<span class="selo atencao">Desligada</span>
+        {% else %}<span class="selo neutro">Sem token</span>{% endif %}
+        {% if l.cfg.captura_msg %}<br><span class="pequeno" style="color:var(--vermelho)">{{ l.cfg.captura_msg[:120] }}</span>{% endif %}</td>
+    <td>{{ l.cfg.captura_em or '—' }}</td>
+    <td class="num">{{ l.n.imp|inteiro }}</td>
+    <td class="num">{{ l.n.pend|inteiro }}</td>
+    <td class="acoes" style="justify-content:flex-end">
+      <a class="botao claro mini" href="{{ url_for('captura.empresa', eid=l.e.id) }}">Abrir</a>
+      {% if not l.cfg.captura_automatica %}<a class="botao mini" href="{{ url_for('emissao.configurar', eid=l.e.id) }}#captura">Ligar</a>{% endif %}
+    </td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

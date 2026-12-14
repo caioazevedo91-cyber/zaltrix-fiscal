@@ -123,13 +123,15 @@ def configurar(eid):
     cfg = em.carregar_config(db, e)
     if request.method == "POST":
         f = request.form
-        dados = dict(em.config_padrao(e))
+        dados = {k: v for k, v in cfg.items() if k not in ("ambiente", "token_homologacao", "token_producao")}
         for k in ("natureza_operacao", "cfop", "icms_situacao", "icms_aliquota", "icms_origem", "pis_situacao",
                   "pis_aliquota", "cofins_situacao", "cofins_aliquota", "presenca_comprador", "forma_pagamento",
                   "informacoes_adicionais", "modelo"):
             if f.get(k) is not None:
                 dados[k] = f.get(k, "").strip()
         dados["informar_ibscbs"] = f.get("informar_ibscbs") == "1" or e["regime"] != "simples"
+        dados["captura_automatica"] = f.get("captura_automatica") == "1"
+        dados["ciencia_automatica"] = f.get("ciencia_automatica") == "1"
         erro = None
         try:
             for k in ("icms_aliquota", "pis_aliquota", "cofins_aliquota"):
@@ -152,6 +154,10 @@ def configurar(eid):
             if f.get("apagar_tokens"):
                 tok_h = tok_p = ""
                 ambiente = "simulacao"
+            if dados["captura_automatica"] and not (tok_p or cfg.get("token_producao")) and not f.get("apagar_tokens"):
+                raise em.ErroEmissao("A busca automática na SEFAZ usa o token de produção da Focus NFe. Cole o token para ligar.")
+            if f.get("apagar_tokens"):
+                dados["captura_automatica"] = False
             em.salvar_config(db, e, g.escritorio["id"], ambiente, dados, tok_h, tok_p)
         except em.ErroEmissao as ex:
             erro = str(ex)

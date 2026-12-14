@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "4.1.0"
+VERSAO = "4.2.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -45,6 +45,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .assistente import bp as assistente_bp
     from .gestao import bp as gestao_bp
     from .web_emissao import bp as emissao_bp
+    from .web_captura import bp as captura_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(web_bp)
@@ -54,6 +55,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(assistente_bp)
     app.register_blueprint(gestao_bp)
     app.register_blueprint(emissao_bp)
+    app.register_blueprint(captura_bp)
 
     app.config.setdefault("ROTINA_AUTOMATICA", not app.config.get("TESTING")
                           and os.environ.get("ROTINA_AUTOMATICA", "1") == "1")
@@ -66,6 +68,11 @@ def create_app(config: dict | None = None) -> Flask:
                 disparar_se_preciso(app)
             except Exception:
                 app.logger.exception("Falha ao iniciar a rotina diária")
+            try:
+                from .captura import disparar_captura_se_preciso
+                disparar_captura_se_preciso(app)
+            except Exception:
+                app.logger.exception("Falha ao iniciar a busca na SEFAZ")
         carregar_usuario()
         if request.method == "POST" and not request.path.startswith("/api/"):
             enviado = request.form.get("csrf") or request.headers.get("X-CSRF")
@@ -160,6 +167,12 @@ def create_app(config: dict | None = None) -> Flask:
         """Chamado todo dia pelo GitHub Actions: acorda o servidor e roda a rotina (no máximo uma vez por dia)."""
         from .atualizacao import disparar_se_preciso
         return {"rotina": disparar_se_preciso(app), "versao": VERSAO}
+
+    @app.get("/cron/captura")
+    def cron_captura():
+        """Chamado de hora em hora pelo GitHub Actions: busca as notas novas na SEFAZ (no máximo 1x por hora)."""
+        from .captura import disparar_captura_se_preciso
+        return {"captura": disparar_captura_se_preciso(app, forcar=False), "versao": VERSAO}
 
     @app.get("/saude")
     def saude():

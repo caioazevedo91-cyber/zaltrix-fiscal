@@ -274,7 +274,7 @@ def enviar():
     if request.method == "POST":
         arquivos = [f for f in request.files.getlist("arquivos") if f and f.filename]
         if not arquivos:
-            flash("Escolha pelo menos um arquivo .xml ou .zip.", "erro")
+            flash("Escolha pelo menos um arquivo: XML, ZIP, PDF do DANFE ou foto.", "erro")
             return render_template("enviar.html", empresas=empresas), 400
         eid = request.form.get("empresa_id") or None
         eid = int(eid) if eid and eid.isdigit() else None
@@ -282,17 +282,39 @@ def enviar():
             eid = g.empresa_restrita
         ref = referencia()
         ultimo = None
+        from .captura import eh_danfe, processar_danfe
+        danfes = [f for f in arquivos if eh_danfe(f.filename)]
+        xmls = [f for f in arquivos if not eh_danfe(f.filename)]
         try:
-            for f in arquivos:
+            for f in xmls:
                 ultimo = processar_envio(db, ref, g.escritorio["id"], g.usuario["id"], f.filename, f.read(),
                                          empresa_id=eid, usar_ia=current_app.config["USAR_IA"])
         except ErroEnvio as ex:
             db.rollback()
             flash(str(ex), "erro")
             return render_template("enviar.html", empresas=empresas), 400
-        if len(arquivos) > 1:
-            flash(f"{len(arquivos)} arquivos processados. Abaixo, o resultado do último.", "ok")
-        return redirect(url_for("web.lote", lid=ultimo.lote_id))
+        resultados = [processar_danfe(db, ref, g.escritorio["id"], g.usuario["id"], f.filename, f.read(), eid,
+                                      transporte=current_app.config.get("FOCUS_TRANSPORTE"),
+                                      usar_ia=current_app.config["USAR_IA"]) for f in danfes[:50]]
+        if resultados:
+            imp = sum(r.status == "importada" for r in resultados)
+            pend = sum(r.status in ("aguardando_xml", "sem_acesso") for r in resultados)
+            erros = [r for r in resultados if r.status == "erro"]
+            flash(f"DANFEs: {imp} importado(s) com o XML da SEFAZ, {pend} com a chave lida aguardando o XML"
+                  + (f", {len(erros)} não lido(s)" if erros else "") + ".", "ok" if not erros else "erro")
+            for r in erros[:5]:
+                flash(f"{r.arquivo}: {r.mensagem}", "erro")
+            for r in [r for r in resultados if r.status != "erro"][:3]:
+                if r.status != "importada":
+                    flash(f"{r.arquivo}: {r.mensagem}", "ok")
+        if len(arquivos) > 1 and ultimo:
+            flash(f"{len(xmls)} arquivo(s) XML processado(s). Abaixo, o resultado do último.", "ok")
+        if ultimo:
+            return redirect(url_for("web.lote", lid=ultimo.lote_id))
+        alvo = next((r.empresa_id for r in resultados if r.empresa_id), None)
+        if alvo:
+            return redirect(url_for("captura.empresa", eid=alvo))
+        return render_template("enviar.html", empresas=empresas, selecionada=str(eid or "")), 400
     selecionada = str(g.empresa_restrita) if g.empresa_restrita else request.args.get("empresa", "")
     return render_template("enviar.html", empresas=empresas, selecionada=selecionada)
 

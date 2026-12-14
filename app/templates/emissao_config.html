@@ -2,7 +2,7 @@
 {% block titulo %}Configurar emissão{% endblock %}
 {% block conteudo %}
 <p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> › <a href="{{ url_for('emissao.lista', eid=e.id) }}">Notas emitidas</a> ›</p>
-<h1>Configurar emissão</h1>
+<h1>Emissão e busca de notas na SEFAZ</h1>
 <p class="suave">CNPJ {{ e.cnpj|cnpj }} · {{ e.regime|rotulo }}{% if e.uf %} · {{ e.uf }}{% else %} · <b style="color:var(--vermelho)">sem UF cadastrada</b> (<a href="{{ url_for('web.empresa_editar', eid=e.id) }}">editar empresa</a>){% endif %}</p>
 
 <div class="cartao" style="margin-bottom:1rem">
@@ -12,6 +12,7 @@
     <li>No painel da Focus, envie o <b>certificado digital A1</b> (.pfx) da empresa e a senha dele. Para NFC-e, informe também o <b>CSC</b> (código do consumidor, pedido na SEFAZ do estado).</li>
     <li>Copie o <b>token de homologação</b> e o <b>token de produção</b> que aparecem no painel e cole abaixo.</li>
     <li>Escolha <b>Homologação</b>, emita uma nota de teste e confira. Deu certo? Mude para <b>Produção</b>.</li>
+    <li>Para buscar as notas de compra na SEFAZ, ligue a opção <b>Busca automática</b> lá embaixo (usa o token de produção). Se o painel da Focus pedir, ative também o recebimento de notas (manifestação do destinatário) para a empresa.</li>
   </ol>
   <p class="pequeno suave" style="margin-bottom:0">Enquanto não houver token, a empresa fica no modo <b>Simulação</b>: o sistema calcula e confere a nota, mas não envia para a SEFAZ.</p>
 </div>
@@ -79,6 +80,13 @@
   </div>
   <label style="font-weight:400;margin-top:.8rem"><input type="checkbox" name="informar_ibscbs" value="1" {{ 'checked' if cfg.informar_ibscbs or e.regime != 'simples' }} {{ 'disabled' if e.regime != 'simples' }}>
     Informar IBS/CBS nas notas{% if e.regime == 'simples' %} (no Simples Nacional é opcional em 2026){% else %} (obrigatório para o regime regular){% endif %}</label>
+  <h3 id="captura">Busca automática de notas na SEFAZ</h3>
+  <p class="pequeno suave" style="margin-top:0">Com o token de produção, o Zaltrix busca de hora em hora todas as NF-e emitidas contra o CNPJ {{ e.cnpj|cnpj }}
+    (compras da empresa), confere e coloca na auditoria. O contador não precisa mais pedir XML ao cliente.</p>
+  <label style="font-weight:400"><input type="checkbox" name="captura_automatica" value="1" {{ 'checked' if cfg.captura_automatica }}>
+    Buscar as notas de compra na SEFAZ automaticamente</label>
+  <label style="font-weight:400"><input type="checkbox" name="ciencia_automatica" value="1" {{ 'checked' if cfg.ciencia_automatica is not defined or cfg.ciencia_automatica }}>
+    Registrar a "ciência da operação" sozinho quando a SEFAZ mandar só o resumo (é o que libera o XML completo)</label>
   <label for="informacoes_adicionais">Texto que sai em todas as notas (opcional)</label>
   <textarea id="informacoes_adicionais" name="informacoes_adicionais" rows="2" maxlength="2000">{{ cfg.informacoes_adicionais }}</textarea>
   <p class="pequeno suave">Confirme os padrões de ICMS, PIS e Cofins com o contador responsável. O IBS/CBS de cada produto vem da classificação aprovada na tela Produtos.</p>

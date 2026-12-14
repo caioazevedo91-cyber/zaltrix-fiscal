@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titulo %}Notas da SEFAZ · {{ e.razao_social }}{% endblock %}
+{% block conteudo %}
+<p class="pequeno"><a href="{{ url_for('web.empresa', eid=e.id) }}">{{ e.razao_social }}</a> ›</p>
+<div class="cabecalho">
+  <div>
+    <h1>Notas da SEFAZ e DANFEs</h1>
+    <p class="suave">Busca automática:
+      {% if cfg.captura_automatica and cfg.token_producao %}<span class="selo ok">ligada, de hora em hora</span>
+      {% else %}<span class="selo neutro">desligada</span>{% endif %}
+      {% if cfg.captura_em %} · última busca {{ cfg.captura_em }} (UTC){% endif %}</p>
+  </div>
+  <div class="acoes">
+    {% if cfg.token_producao %}
+    <form method="post" action="{{ url_for('captura.buscar_agora', eid=e.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="botao">Buscar agora</button></form>
+    {% endif %}
+    <a class="botao claro" href="{{ url_for('web.enviar', empresa=e.id) }}">Enviar DANFE (PDF ou foto)</a>
+    {% if not g.empresa_restrita %}<a class="botao claro" href="{{ url_for('emissao.configurar', eid=e.id) }}#captura">Configurar</a>{% endif %}
+  </div>
+</div>
+{% if not cfg.token_producao %}
+<div class="aviso info">Para o sistema buscar as notas sozinho na SEFAZ, cadastre a empresa na Focus NFe com o certificado digital A1 e cole o token de produção em
+  {% if not g.empresa_restrita %}<a href="{{ url_for('emissao.configurar', eid=e.id) }}#captura">Configurar</a>{% else %}Configurar (peça ao seu contador){% endif %}.
+  Enquanto isso, os DANFEs enviados têm a chave lida e ficam aguardando o XML.</div>
+{% elif cfg.captura_msg %}<div class="aviso erro">Última busca: {{ cfg.captura_msg }}</div>{% endif %}
+
+<div class="grade">
+  <div class="cartao"><div class="numero">{{ tot.total|inteiro }}</div><div class="rotulo">notas encontradas</div></div>
+  <div class="cartao"><div class="numero verde">{{ tot.imp|inteiro }}</div><div class="rotulo">importadas e conferidas</div></div>
+  <div class="cartao"><div class="numero">{{ tot.pend|inteiro }}</div><div class="rotulo">aguardando XML</div></div>
+  <div class="cartao"><div class="numero">{{ tot.valor|brl }}</div><div class="rotulo">em compras importadas</div></div>
+</div>
+
+<form class="filtros" method="get" style="margin-top:1rem">
+  <select name="status" onchange="this.form.submit()">
+    <option value="">Todas as situações</option>
+    {% for k, v in rotulos.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}
+  </select>
+</form>
+{% if itens %}
+<div class="tabela-wrap"><table>
+  <thead><tr><th>Emitente</th><th>Data</th><th class="num">Valor</th><th>Veio por</th><th>Situação</th><th>Conferência</th></tr></thead>
+  <tbody>{% for c in itens %}
+  <tr>
+    <td>{{ c.emitente_nome or 'Fornecedor' }}<br><span class="pequeno suave">{{ c.emitente_doc|cnpj if c.emitente_doc else '' }} · chave {{ c.chave[:4] }}…{{ c.chave[-6:] }}</span></td>
+    <td>{{ (c.data_emissao or c.criado_em)|data }}</td>
+    <td class="num">{{ c.valor|brl if c.valor else '—' }}</td>
+    <td>{{ 'SEFAZ' if c.origem == 'sefaz' else 'DANFE' }}{% if c.arquivo_nome %}<br><span class="pequeno suave">{{ c.arquivo_nome[:30] }}</span>{% endif %}</td>
+    <td><span class="selo {{ {'importada':'ok','aguardando_xml':'atencao','cancelada':'info','sem_acesso':'neutro','erro':'critico'}[c.status] }}">{{ rotulos[c.status] }}</span>
+      {% if c.mensagem and c.status != 'importada' %}<br><span class="pequeno suave">{{ c.mensagem }}</span>{% endif %}</td>
+    <td>{% if c.nota_id %}<a href="{{ url_for('web.nota', nid=c.nota_id) }}">{{ {'critico':'Erro crítico','atencao':'Atenção','ok':'Sem erro'}.get(c.nota_status, 'Ver nota') }}</a>{% else %}—{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="cartao"><p>Nenhuma nota capturada ainda.{% if cfg.token_producao %} Clique em <b>Buscar agora</b>.{% endif %}</p></div>
+{% endif %}
+{% endblock %}

@@ -296,3 +296,23 @@ CREATE TABLE IF NOT EXISTS importacoes (
     concluida INTEGER NOT NULL DEFAULT 0,
     criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Captura de notas (4.2): busca automática na SEFAZ via Focus NFe e leitura de DANFE (PDF/foto).
+CREATE TABLE IF NOT EXISTS captura_notas (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+    chave TEXT NOT NULL,
+    origem TEXT NOT NULL,                 -- sefaz, danfe
+    emitente_nome TEXT, emitente_doc TEXT,
+    valor REAL, data_emissao TEXT,
+    situacao TEXT, manifestacao TEXT,
+    status TEXT NOT NULL,                 -- importada, aguardando_xml, cancelada, sem_acesso, erro
+    mensagem TEXT,
+    arquivo_nome TEXT,
+    nota_id INTEGER REFERENCES notas(id) ON DELETE SET NULL,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+    atualizado_em TEXT,
+    UNIQUE (empresa_id, chave)
+);
+CREATE INDEX IF NOT EXISTS ix_captura ON captura_notas (empresa_id, status);

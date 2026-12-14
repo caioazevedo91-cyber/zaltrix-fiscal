@@ -1,0 +1,17 @@
+# De hora em hora: pede ao Zaltrix Fiscal para buscar as notas novas na SEFAZ
+# (só das empresas com a busca automática ligada). O servidor ignora se já buscou há menos de 1 hora.
+name: Busca de notas na SEFAZ
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  captura:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar a busca
+        env:
+          URL: ${{ vars.ZALTRIX_URL || 'https://zaltrix-fiscal.onrender.com' }}
+        run: curl -fsS --retry 4 --retry-delay 15 --retry-all-errors --max-time 60 "$URL/cron/captura" || true
