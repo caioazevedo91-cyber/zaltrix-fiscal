@@ -43,12 +43,16 @@
   {% for k, p in planos.items() if p.publico %}
   <div class="cartao" style="text-align:center">
     <h3>{{ p.nome }}</h3>
+    {% if p.sob_consulta %}
+    <div class="numero">Sob consulta</div>
+    {% else %}
     <div class="numero">R$ {{ p.preco }}<span class="suave" style="font-size:.9rem;font-weight:400">/mês</span></div>
+    {% endif %}
     <p class="suave">{{ p.descricao }}<br>{{ 'até ' ~ p.limite ~ ' CNPJs' if p.limite > 1 else '1 CNPJ' }}</p>
     <a class="botao" href="{{ url_for('auth.cadastrar') }}">Testar grátis</a>
   </div>
   {% endfor %}
 </section>
-<p class="suave" style="text-align:center">Acima do limite: R$ {{ preco_extra }} por CNPJ adicional. Plano anual com 2 meses grátis.</p>
+<p class="suave" style="text-align:center">Planos para escritórios de contabilidade: proposta sob medida conforme o número de empresas atendidas. Plano anual com 2 meses grátis.</p>
 <footer>{{ nome_produto }} v{{ versao }}</footer>
 {% endblock %}
