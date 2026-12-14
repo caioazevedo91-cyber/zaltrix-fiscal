@@ -112,6 +112,78 @@ def empresa_nova():
     return render_template("empresa_form.html", d=d, nova=True, nichos=_nichos())
 
 
+@bp.route("/empresas/importar", methods=["GET", "POST"])
+@equipe_obrigatoria
+def empresas_importar():
+    """Cadastra a carteira inteira de uma vez a partir de uma planilha (Excel ou CSV)."""
+    import json as _json
+    from . import importar as imp
+    db = get_db()
+    esc = g.escritorio
+    usados = db.execute("SELECT COUNT(*) FROM empresas WHERE escritorio_id=?", (esc["id"],)).fetchone()[0]
+    if request.method == "POST" and request.form.get("acao") == "confirmar":
+        reg = db.execute("SELECT * FROM importacoes WHERE id=? AND escritorio_id=? AND concluida=0",
+                         (int(request.form.get("importacao", 0) or 0), esc["id"])).fetchone()
+        if reg is None:
+            flash("Esta importação já foi concluída ou expirou. Envie a planilha de novo.", "erro")
+            return redirect(url_for("web.empresas_importar"))
+        res = _json.loads(reg["dados"])
+        vaga = max(0, esc["limite_cnpjs"] - usados)
+        feitas = 0
+        for e in res["novas"][:vaga]:
+            cur = db.execute("""INSERT OR IGNORE INTO empresas (escritorio_id, cnpj, razao_social, regime, uf, segmento, nicho)
+                                VALUES (?,?,?,?,?,?,?)""",
+                             (esc["id"], e["cnpj"], e["razao_social"], e["regime"], e["uf"],
+                              "farmacia" if e["nicho"] == "farmacia" else "geral", e["nicho"]))
+            feitas += cur.rowcount
+        db.execute("UPDATE importacoes SET concluida=1 WHERE id=?", (reg["id"],))
+        registrar("importar_empresas", f"{feitas} empresas de {reg['arquivo']}", esc["id"], g.usuario["id"])
+        db.commit()
+        sobra = len(res["novas"]) - min(len(res["novas"]), vaga)
+        msg = f"{feitas} empresas cadastradas."
+        if sobra:
+            msg += f" {sobra} ficaram de fora porque o plano permite {esc['limite_cnpjs']} empresas. Fale com o suporte para ampliar."
+        flash(msg, "ok" if not sobra else "erro")
+        return redirect(url_for("web.painel"))
+    if request.method == "POST":
+        arq = request.files.get("planilha")
+        if not arq or not arq.filename:
+            flash("Escolha a planilha (.xlsx ou .csv).", "erro")
+            return redirect(url_for("web.empresas_importar"))
+        try:
+            linhas = imp.ler_planilha(arq.filename, arq.read())
+            existentes = {r[0] for r in db.execute("SELECT cnpj FROM empresas WHERE escritorio_id=?", (esc["id"],))}
+            res = imp.analisar(linhas, {n["id"] for n in _nichos()}, existentes,
+                               request.form.get("regime_padrao", "simples"), request.form.get("uf_padrao", "").upper())
+        except ValueError as ex:
+            flash(str(ex), "erro")
+            return redirect(url_for("web.empresas_importar"))
+        except Exception:
+            current_app.logger.exception("importar planilha")
+            flash("Não consegui ler essa planilha. Salve como .xlsx ou .csv e tente de novo.", "erro")
+            return redirect(url_for("web.empresas_importar"))
+        db.execute("DELETE FROM importacoes WHERE escritorio_id=? AND (concluida=1 OR criado_em < datetime('now','-1 day'))", (esc["id"],))
+        iid = db.execute("INSERT INTO importacoes (escritorio_id, usuario_id, arquivo, dados) VALUES (?,?,?,?)",
+                         (esc["id"], g.usuario["id"], arq.filename[:200], _json.dumps(res))).lastrowid
+        db.commit()
+        nomes = {n["id"]: n["nome"] for n in _nichos()}
+        resumo_setor = {}
+        for e in res["novas"]:
+            resumo_setor[nomes.get(e["nicho"], e["nicho"])] = resumo_setor.get(nomes.get(e["nicho"], e["nicho"]), 0) + 1
+        return render_template("importar.html", res=res, importacao=iid, arquivo=arq.filename, nomes=nomes,
+                               vaga=max(0, esc["limite_cnpjs"] - usados),
+                               resumo_setor=sorted(resumo_setor.items(), key=lambda x: -x[1]))
+    return render_template("importar.html", res=None, usados=usados)
+
+
+@bp.get("/empresas/importar/modelo.xlsx")
+@equipe_obrigatoria
+def empresas_importar_modelo():
+    from . import importar as imp
+    return Response(imp.modelo_xlsx(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=modelo-carteira-zaltrix.xlsx"})
+
+
 @bp.route("/empresas/<int:eid>/editar", methods=["GET", "POST"])
 @equipe_obrigatoria
 def empresa_editar(eid):

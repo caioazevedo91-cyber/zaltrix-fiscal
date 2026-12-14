@@ -260,3 +260,6 @@ button, .botao, a { -webkit-tap-highlight-color: transparent; }
   .hbar { width: auto; flex: 1 1 0; min-width: 0; }
   .hbar small { font-size: .5rem; white-space: nowrap; overflow: hidden; }
 }
+.num-grande { display: flex; flex-direction: column; gap: .2rem; }
+.num-grande b { font-size: 1.8rem; color: var(--azul); line-height: 1; }
+.num-grande span { color: var(--suave); font-size: .85rem; }

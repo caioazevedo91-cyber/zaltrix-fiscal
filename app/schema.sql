@@ -286,3 +286,13 @@ CREATE TABLE IF NOT EXISTS emissoes (
     atualizado_em TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_emissoes ON emissoes (empresa_id, id);
+-- 3.4: importação da carteira por planilha (conferência antes de gravar)
+CREATE TABLE IF NOT EXISTS importacoes (
+    id INTEGER PRIMARY KEY,
+    escritorio_id INTEGER NOT NULL REFERENCES escritorios(id) ON DELETE CASCADE,
+    usuario_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+    arquivo TEXT,
+    dados TEXT NOT NULL,
+    concluida INTEGER NOT NULL DEFAULT 0,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);

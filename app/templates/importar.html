@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titulo %}Importar carteira{% endblock %}
+{% block conteudo %}
+<h1>Importar carteira de empresas</h1>
+{% if not res %}
+<p class="suave">Cadastre todas as empresas do escritório de uma vez. Use a planilha que o seu sistema contábil já exporta: o Zaltrix reconhece as colunas sozinho. Hoje: {{ usados }} de {{ escritorio.limite_cnpjs }} empresas usadas.</p>
+<div class="cartao form">
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label for="planilha">Planilha (.xlsx ou .csv)</label>
+    <input type="file" id="planilha" name="planilha" accept=".xlsx,.xlsm,.csv,.txt" required>
+    <div class="linha-form">
+      <div><label for="regime_padrao">Regime quando a planilha não informar</label>
+        <select id="regime_padrao" name="regime_padrao"><option value="simples">Simples Nacional</option><option value="presumido">Lucro Presumido</option><option value="real">Lucro Real</option></select></div>
+      <div><label for="uf_padrao">UF quando não informar</label><input type="text" id="uf_padrao" name="uf_padrao" maxlength="2" placeholder="MG" style="text-transform:uppercase"></div>
+    </div>
+    <p style="margin-top:1rem"><button class="botao">Conferir planilha</button></p>
+    <p class="suave pequeno">Nada é gravado neste passo: primeiro você vê o resultado e depois confirma.</p>
+  </form>
+</div>
+<div class="cartao" style="margin-top:1rem">
+  <h3>Como a planilha deve estar</h3>
+  <ul>
+    <li><b>Obrigatórias:</b> CNPJ (ou CPF) e Razão social.</li>
+    <li><b>Opcionais:</b> Regime (Simples, Presumido, Real), UF e CNAE ou Atividade. Pelo CNAE o sistema escolhe o setor certo de cada empresa (farmácia, mercado, posto, restaurante e outros).</li>
+    <li>A primeira linha precisa ter os títulos das colunas. Empresas já cadastradas são puladas.</li>
+  </ul>
+  <a class="botao claro" href="{{ url_for('web.empresas_importar_modelo') }}">Baixar planilha modelo</a>
+</div>
+{% else %}
+<p class="suave">Arquivo: <b>{{ arquivo }}</b>. Confira antes de gravar.</p>
+<div class="grade">
+  <div class="cartao num-grande"><b>{{ res.novas|length }}</b><span>empresas novas para cadastrar</span></div>
+  <div class="cartao num-grande"><b>{{ res.repetidas|length }}</b><span>já cadastradas (serão puladas)</span></div>
+  <div class="cartao num-grande"><b>{{ res.erros|length }}</b><span>linhas com problema</span></div>
+</div>
+{% if res.novas|length > vaga %}
+<div class="aviso erro" style="margin-top:1rem">Seu plano tem vaga para mais {{ vaga }} empresas. Serão cadastradas as {{ vaga }} primeiras; peça ao suporte para ampliar o limite e importe o restante depois.</div>
+{% endif %}
+{% if res.novas %}
+<form method="post" style="margin:1rem 0">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="confirmar">
+  <input type="hidden" name="importacao" value="{{ importacao }}">
+  <button class="botao verde">Cadastrar {{ [res.novas|length, vaga]|min }} empresas</button>
+  <a class="botao claro" href="{{ url_for('web.empresas_importar') }}">Enviar outra planilha</a>
+</form>
+<h2>Setores encontrados</h2>
+<p class="suave pequeno">{% for nome, q in resumo_setor %}{{ nome }}: <b>{{ q }}</b>{{ ' · ' if not loop.last }}{% endfor %}</p>
+{% else %}
+<p><a class="botao claro" href="{{ url_for('web.empresas_importar') }}">Enviar outra planilha</a></p>
+{% endif %}
+{% if res.erros %}
+<h2>Linhas com problema</h2>
+<p class="suave pequeno">Corrija na planilha e importe de novo. As linhas certas podem ser cadastradas agora.</p>
+<div class="tabela-wrap"><table><thead><tr><th>Linha</th><th>Problema</th><th>Nome</th></tr></thead><tbody>
+{% for e in res.erros[:200] %}<tr><td>{{ e.linha }}</td><td>{{ e.texto }}</td><td>{{ e.nome }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% if res.novas %}
+<h2>Prévia das empresas novas</h2>
+<div class="tabela-wrap"><table><thead><tr><th>Razão social</th><th>CNPJ</th><th>Regime</th><th>UF</th><th>Setor</th></tr></thead><tbody>
+{% for e in res.novas[:300] %}<tr><td>{{ e.razao_social }}</td><td>{{ e.cnpj|cnpj }}</td><td>{{ e.regime|rotulo }}{% if e.regime_adivinhado %} <span class="suave pequeno">(padrão)</span>{% endif %}</td><td>{{ e.uf or '—' }}</td><td>{{ nomes.get(e.nicho, e.nicho) }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if res.novas|length > 300 %}<p class="suave pequeno">Mostrando 300 de {{ res.novas|length }}.</p>{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -9,6 +9,7 @@
   <div class="acoes">
     <a class="botao" href="{{ url_for('web.enviar') }}">Enviar notas</a>
     <a class="botao claro" href="{{ url_for('web.empresa_nova') }}">Nova empresa</a>
+    <a class="botao claro esconde-celular" href="{{ url_for('web.empresas_importar') }}">Importar planilha</a>
   </div>
 </div>
 
@@ -45,7 +46,7 @@
 <h2>Empresas</h2>
 {% if not empresas %}
   <div class="cartao">
-    <p><b>Nenhuma empresa ainda.</b> Envie um .zip com os XML: o sistema cadastra cada empresa pelo CNPJ do emitente.</p>
+    <p><b>Nenhuma empresa ainda.</b> Comece <a href="{{ url_for('web.empresas_importar') }}">importando a carteira por planilha</a> (Excel ou CSV) ou envie um .zip com os XML: o sistema cadastra cada empresa pelo CNPJ do emitente.</p>
     <a class="botao" href="{{ url_for('web.enviar') }}">Enviar as primeiras notas</a>
   </div>
 {% else %}
