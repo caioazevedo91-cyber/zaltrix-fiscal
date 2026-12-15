@@ -69,7 +69,8 @@
         <select id="modelo" name="modelo">
           <option value="55" {{ 'selected' if d.modelo != '65' }}>NF-e (modelo 55)</option>
           <option value="65" {{ 'selected' if d.modelo == '65' }}>NFC-e (cupom, modelo 65)</option>
-        </select></div>
+        </select>
+        <p class="pequeno suave" style="margin:.3rem 0 0">Cliente com CNPJ: sempre NF-e, emitida na hora da venda. Cupons não podem virar NF-e depois.</p></div>
       <div><label for="natureza_operacao">Natureza da operação</label>
         <input id="natureza_operacao" name="natureza_operacao" value="{{ d.natureza_operacao or cfg.natureza_operacao }}" maxlength="60"></div>
     </div>

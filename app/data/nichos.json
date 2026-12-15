@@ -138,6 +138,8 @@
    "compras": 60,
    "nota": "Combustível tem cobrança monofásica, com valor fixo por litro. A simulação vale para conveniência, troca de óleo e serviços.",
    "dores": [
+    "Fim da “nota do mês”: desde 14/12/2026 a NF-e não pode juntar cupons já emitidos",
+    "Cliente empresa (CNPJ) não pode receber cupom: precisa de NF-e na hora",
     "Combustível e conveniência com regras diferentes",
     "Diferença entre bomba, caixa e estoque",
     "Conveniência e lubrificantes na alíquota cheia",
@@ -152,11 +154,15 @@
     "rel"
    ],
    "ia": [
+    "Auditor acusa NF-e que referencia cupom (NFC-e) e cupom emitido para CNPJ",
+    "Emissão trava cupom para CNPJ e orienta emitir NF-e no abastecimento",
     "IA separa combustível e loja em cada nota",
     "Alerta de diferença entre venda e estoque",
     "Relatório mensal automático para o dono"
    ],
    "checklist": [
+    "Treinar frentistas: perguntar cupom ou NF-e antes de terminar o abastecimento",
+    "Acabar com a NF-e mensal que junta cupons (frotas e “nota do mês”)",
     "Separar receitas de combustível e de outros produtos",
     "Conferir notas dos clientes de frota",
     "Revisar preços da conveniência",

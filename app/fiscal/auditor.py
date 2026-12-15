@@ -36,6 +36,8 @@ REGRAS = {
     "R15": "Produto sujeito ao Imposto Seletivo",
     "R16": "Medicamento da lista de alíquota zero com IBS/CBS cobrado",
     "R17": "Medicamento sem a redução de 60% (ou com redução indevida)",
+    "R18": "NF-e de saída referenciando cupom fiscal (NFC-e)",
+    "R19": "NFC-e emitida para CNPJ",
 }
 
 # Base legal ou técnica de cada regra, mostrada junto do erro.
@@ -57,7 +59,12 @@ FUNDAMENTO = {
     "R15": "LC 214/2025, Imposto Seletivo (a partir de 2027)",
     "R16": "LC 214/2025, art. 146 (alíquota zero de medicamentos)",
     "R17": "LC 214/2025, art. 133 (redução de 60% para medicamentos)",
+    "R18": "Ajuste SINIEF 7/2005, cláusula terceira, § 9º (incluído pelo Ajuste SINIEF 32/2025; efeitos a partir de 14/12/2026 pelo Ajuste SINIEF 29/2026)",
+    "R19": "Ajuste SINIEF 19/2016 alterado pelo Ajuste SINIEF 11/2025 (NFC-e só para consumidor pessoa física, desde 03/11/2025)",
 }
+
+VEDACAO_REF_NFCE = "2026-12-14"
+VEDACAO_NFCE_CNPJ = "2025-11-03"
 
 TOL_ITEM = Decimal("0.01")
 TOL_TOTAL = Decimal("0.05")
@@ -242,6 +249,25 @@ def auditar(nota: Nota, ref: Referencia, ctx: Contexto | None = None) -> list[Ac
                     achados.append(Achado("R09", CRITICO,
                         f"IBS informado {_fmt(inf_ibs)}, o cálculo dá {_fmt(esperado_ibs)}.",
                         "Recalcule o IBS estadual e municipal sobre a base.", n))
+
+    # Documento: NF-e que junta cupons (a "nota do mês" dos postos) e NFC-e para empresa
+    data = (nota.emissao or "")[:10]
+    cupons = [c for c in nota.referenciadas if len(c) == 44 and c[20:22] == "65"]
+    if nota.modelo == "55" and nota.tipo_nf == "1" and cupons and nota.finalidade != "2":
+        qtd = f"{len(cupons)} cupom(ns) fiscal(is)"
+        if data >= VEDACAO_REF_NFCE:
+            achados.append(Achado("R18", CRITICO,
+                f"A NF-e cita {qtd} (NFC-e). Desde 14/12/2026 a SEFAZ rejeita NF-e de saída que referencia cupom.",
+                "Emita a NF-e no momento da venda (no posto, durante o abastecimento), sem juntar cupons. "
+                "Só a NF-e complementar pode citar cupom."))
+        elif data:
+            achados.append(Achado("R18", ATENCAO,
+                f"A NF-e cita {qtd} (NFC-e). A partir de 14/12/2026 isso não será mais aceito.",
+                "Mude o processo: quem precisa de NF-e deve pedir na hora da venda, não depois."))
+    if nota.modelo == "65" and len("".join(c for c in (nota.dest_doc or "") if c.isdigit())) == 14 and data >= VEDACAO_NFCE_CNPJ:
+        achados.append(Achado("R19", CRITICO,
+            "Cupom fiscal (NFC-e) emitido para um CNPJ. Para empresa, o documento certo é a NF-e (modelo 55).",
+            "Quando o cliente for empresa, emita NF-e na hora da venda."))
 
     # Totais
     itens_com_grupo = [i for i in nota.itens if i.tem_grupo_ibscbs]

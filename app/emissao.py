@@ -311,6 +311,9 @@ def montar_documento(dados: dict, empresa, cfg: dict, ref: Referencia, aprovados
             p.append("O CNPJ do cliente não é válido.")
         elif len(d["doc"]) not in (11, 14):
             p.append("Informe o CPF (11 dígitos) ou o CNPJ (14 dígitos) do cliente.")
+    if modelo == "65" and len(d["doc"]) == 14:
+        p.append("Cliente com CNPJ não pode receber cupom (NFC-e) desde 03/11/2025. Troque o tipo para NF-e (modelo 55): "
+                 "ela sai agora, na venda. Depois não dá para transformar cupons em NF-e (regra de 14/12/2026).")
     if modelo == "55":
         if not d["doc"]:
             p.append("A NF-e precisa do CPF ou CNPJ do cliente.")

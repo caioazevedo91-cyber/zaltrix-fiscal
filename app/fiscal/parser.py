@@ -120,6 +120,8 @@ class Nota:
     tot_v_bc: Decimal | None = None
     tot_v_ibs: Decimal | None = None
     tot_v_cbs: Decimal | None = None
+    finalidade: str | None = None  # finNFe: 1 normal, 2 complementar, 3 ajuste, 4 devolução
+    referenciadas: list[str] = field(default_factory=list)  # chaves de NF-e/NFC-e citadas em NFref
 
     @property
     def ano(self) -> int | None:
@@ -164,7 +166,14 @@ def ler_nota(conteudo: bytes) -> Nota:
         dest_nome=_text(dest, "xNome") if dest is not None else None,
         v_nf=_dec(_text(total, "ICMSTot", "vNF")),
         v_prod_total=_dec(_text(total, "ICMSTot", "vProd")),
+        finalidade=_text(ide, "finNFe"),
     )
+    if ide is not None:
+        for nref in ide:
+            if _local(nref.tag) == "NFref":
+                ch = _text(nref, "refNFe") or _text(nref, "refNFeSig")
+                if ch:
+                    nota.referenciadas.append("".join(c for c in ch if c.isdigit()))
 
     for det in inf:
         if _local(det.tag) != "det":

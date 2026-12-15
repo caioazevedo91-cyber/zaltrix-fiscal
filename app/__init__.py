@@ -9,7 +9,7 @@ from flask import Flask, abort, g, request, session
 
 from . import db as dbmod
 
-VERSAO = "5.0.0"
+VERSAO = "5.1.0"
 
 
 def create_app(config: dict | None = None) -> Flask:
